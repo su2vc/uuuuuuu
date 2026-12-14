@@ -34,4 +34,10 @@ export const pages = createPageRegistry([
     blocked: true,
     load: () => import('../pages/game-album/index.jsx'),
   },
+  {
+    id: 'album-editor',
+    title: '视频编辑室',
+    password: '10201020', // Selector only. FC checks a separate secret on every write.
+    load: () => import('../pages/album-editor/index.jsx'),
+  },
 ]);

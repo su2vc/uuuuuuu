@@ -1,0 +1,21 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["oss:ListObjects"],
+      "Resource": ["acs:oss:*:*:uu-memories-1"],
+      "Condition": { "StringLike": { "oss:Prefix": ["uu-video/games/*"] } }
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["oss:PutObject", "oss:AbortMultipartUpload"],
+      "Resource": ["acs:oss:*:*:uu-memories-1/uu-video/games/*/*.mp4"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["oss:GetObject", "oss:PutObject"],
+      "Resource": ["acs:oss:*:*:uu-memories-1/uu-album/editor/videos-v1.ndjson"]
+    }
+  ]
+}

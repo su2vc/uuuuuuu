@@ -1,5 +1,6 @@
 import { asset } from '../../shared/assets.js';
-import { loadContent } from './content.js';
+import { prepareContent } from './content.js';
+import { loadVideoCatalog } from '../../shared/videoCatalog.js';
 import { imagePreloadGroups, preloadImageGroups } from './imagePreloads.js';
 
 let contentRequest;
@@ -10,7 +11,7 @@ let imageWarmup;
 export async function loadAlbumContent({ signal } = {}) {
   signal?.throwIfAborted();
   if (!contentRequest) {
-    contentRequest = loadContent(asset('content.json')).catch(error => {
+    contentRequest = loadVideoCatalog(asset('content.json')).then(({ content }) => prepareContent(content)).catch(error => {
       contentRequest = undefined;
       throw error;
     });
