@@ -1,3 +1,5 @@
+import { basicAuth, postFunction } from '../../shared/cloud.js';
+
 export const videoApi = import.meta.env?.VITE_ALBUM_VIDEO_API ||
   (import.meta.env?.PROD ? 'https://album-video-numfqqzowf.cn-hongkong.fcapp.run' : '');
 const publishedApi = import.meta.env?.VITE_ALBUM_PUBLISHED_API || '';
@@ -5,18 +7,15 @@ export const isClip = item => item.type === 'video' || item.type === 'featuredVi
 export const editorUser = 'album-editor';
 
 export function basicHeader(password) {
-  const bytes = new TextEncoder().encode(editorUser + ':' + password);
-  return 'Basic ' + btoa(String.fromCharCode(...bytes));
+  return basicAuth(editorUser, password);
 }
 
 export async function videoRequest(password, payload, signal) {
   const published = payload.action === 'published';
   const endpoint = published ? publishedApi : videoApi;
   if (!endpoint || !endpoint.startsWith('https://')) throw new Error('尚未连接安全的编辑服务');
-  const response = await fetch(endpoint, {
-    method: 'POST', signal, redirect: 'error', cache: 'no-store', credentials: 'omit',
-    headers: { 'Content-Type': 'application/json', ...(!published && password ? { Authorization: basicHeader(password) } : {}) },
-    body: JSON.stringify(payload)
+  const response = await postFunction(endpoint, payload, {
+    signal, authorization: !published && password ? basicHeader(password) : undefined,
   });
   if (response.status === 401 || response.status === 403) throw new Error('管理密码不正确或没有访问权限');
   const data = await response.json().catch(() => { throw new Error('编辑服务暂时无法访问'); });

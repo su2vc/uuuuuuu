@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from '@phosphor-icons/react';
 import { BirthdayCelebration } from './BirthdayCelebration.jsx';
 import { createOpeningScene } from './openingScene.js';
-import { asset, imageCrossOrigin } from '../../shared/assets.js';
+import { asset, imageCrossOrigin } from './assets.js';
 import { useSqueezePress } from './useSqueezePress.js';
 import { ReleaseMagic } from './ReleaseMagic.jsx';
 import { useKeepsakeAudio } from '../../shared/audio/KeepsakeSound.jsx';

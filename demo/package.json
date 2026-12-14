@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "test": "node --test tests/*.test.mjs",
+    "fc:album": "npm ci --prefix fc/album-video --omit=dev --ignore-scripts && node fc/album-video/package.mjs",
+    "fc:travel": "npm ci --prefix fc/travel-journal --omit=dev --ignore-scripts && node fc/travel-journal/package.mjs",
     "check:content": "node scripts/check-content.mjs"
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Pause, ArrowsOut, ArrowLeft, ArrowRight, ArrowClockwise, X, Plus, Minus, FilmStrip, ImageSquare, NotePencil } from '@phosphor-icons/react';
-import { asset, imageCrossOrigin } from '../../shared/assets.js';
+import { asset, imageCrossOrigin } from './assets.js';
 import { groupMemories } from './content.js';
 import { createPhotoWheelHandler } from './photoWheel.js';
 import { pauseOtherVideos } from './mediaPlayback.js';

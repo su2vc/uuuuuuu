@@ -22,6 +22,7 @@ demo/
       game-album/
         index.jsx              # 游戏纪念册入口
         editor/                # 独立懒加载的纪念册编辑室
+        assets.js              # 纪念册独有的 OSS 图片映射
         videoCatalog.js        # 纪念册的 FC 与视频清单客户端
         AlbumExperience.jsx    # 生日、盒子、相册流程
         birthdayRules.js       # 纪念册专属生日规则
@@ -29,7 +30,9 @@ demo/
       travel-journal/
         index.jsx              # 旅行会话和页面入口
         JournalGate.jsx        # 私人手帐身份验证
-        JournalWorkspace.jsx   # 选区、阅读、编辑
+        JournalWorkspace.jsx   # 登录后加载的选区、阅读、编辑工作区
+        JournalMenu.jsx        # 备份、锁定、当前影像用量
+        useJournalStorage.js   # 云端与本机预览的保存、导入导出和状态
         cloud.js               # 云端清单、媒体与冲突处理
         storage.js             # 旧版数据、预览与区域缓存
         map/                   # 异步地图与独立瓦片缓存
@@ -38,11 +41,13 @@ demo/
         ...
     shared/
       navigation.js            # 构造和解析页面 URL
-      assets.js                # 本地、OSS 素材地址解析
+      assets.js                # 本地素材地址和构建优化
+      cloud.js                 # HTTPS、Basic 编码及 FC 请求选项
       audio/                   # 共用音频上下文与音效
       components/              # 错误边界等共用组件
       hooks/                   # 可复用的交互 hooks
   fc/
+    package-function.mjs       # 按文件白名单隔离打包
     album-video/               # 现有纪念册服务
     travel-journal/            # 独立角色、依赖、存储与部署包
   public/
@@ -59,7 +64,7 @@ docs/
 
 ## 密码与路由
 
-入口 `1020` 对应 `game-album`，`10201020` 对应 `album-editor`，`0101` 对应 `travel-journal`。纪念册保留 `blocked: true`，因此解锁后仍显示「未营业」。旅行手帐已开放预览，地图、照片和记录存储封装在其页面模块内。
+入口 `1020` 对应 `game-album`，`10201020` 对应 `album-editor`，`0101` 对应 `travel-journal`。纪念册保留 `blocked: true`，因此解锁后仍显示「未营业」。旅行手帐正式站点使用云端登录，开发服务器默认使用本机预览。
 
 URL 使用 hash 路由，适配 GitHub Pages 的仓库子路径和静态托管，无需新增路由依赖或配置服务端重写：
 
@@ -124,6 +129,12 @@ URL 使用 hash 路由，适配 GitHub Pages 的仓库子路径和静态托管�
 - 页面不互相导入私有组件。出现实际复用后，再把能力移到 `shared/`；生日规则等业务留在所属页面。
 - 页面自行清理定时器、动画、视频与音频。纪念册退出时停止其音效和背景音乐。
 - 新页面的内部导航使用 `shared/navigation.js` 的 `pageHash(id, segments)` 与 `parsePageHash(hash)`，不要覆盖外层页面 id。
+
+## 云端扩展
+
+共用请求层仅处理 HTTPS、凭证编码、禁止跟随重定向等传输规则。签名直传不携带管理密码。页面自行定义接口、会话、重试、冲突处理和文件校验。纪念册分片上传视频，旅行手帐按摘要去重并提交版本，二者分别演进。
+
+新函数放在 `demo/fc/<服务名>/`，保留独立的依赖锁、角色策略和发布包。各服务的 `package.mjs` 显式声明入口和附加文件，用 `packageFunction` 生成独立 ZIP。前端不引用服务端 SDK。新增功能先核对访问范围和费用，详见 [OSS 接入与费用核对](./oss-costs.md)。
 
 ## 访问边界
 

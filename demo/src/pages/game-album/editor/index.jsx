@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FilmStrip, ArrowUp, ArrowDown, UploadSimple, Trash, SignOut, CloudArrowDown, Check } from '@phosphor-icons/react';
-import { asset } from '../../../shared/assets.js';
+import { asset } from '../assets.js';
 import { editorUser, loadVideoCatalog, videoApi, videoRequest } from '../videoCatalog.js';
 import { prepareContent } from '../content.js';
 import { Details } from './Fields.jsx';

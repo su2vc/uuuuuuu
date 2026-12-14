@@ -1,4 +1,4 @@
-import { asset } from '../../shared/assets.js';
+import { asset } from './assets.js';
 import { prepareContent } from './content.js';
 import { loadVideoCatalog } from './videoCatalog.js';
 import { imagePreloadGroups, preloadImageGroups } from './imagePreloads.js';
@@ -6,8 +6,7 @@ import { imagePreloadGroups, preloadImageGroups } from './imagePreloads.js';
 let contentRequest;
 let imageWarmup;
 
-// Entry and album share the same validated JSON, including an in-flight request.
-// Cancelling one consumer must not cancel the shared password-page warmup.
+// Opening and album share one in-flight request after the album is unlocked.
 export async function loadAlbumContent({ signal } = {}) {
   signal?.throwIfAborted();
   if (!contentRequest) {

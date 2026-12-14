@@ -1,4 +1,4 @@
-import { asset } from '../../../shared/assets.js';
+import { asset } from '../assets.js';
 import s from './editor.module.css';
 
 export function Details({ section, value, update }) {

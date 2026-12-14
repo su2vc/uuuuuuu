@@ -2,7 +2,6 @@ import { MAX_MAP_ZOOM } from './map/config.js';
 import { cleanRegion, sameCity } from './regions.js';
 
 import { cleanDiaryDays, getDiaryDays, validateDiaryDate } from './diary.js';
-export { PHOTO_LIMIT, MAX_FILE_BYTES, IMAGE_TYPES } from './diary.js';
 const image = (id, path, caption) => ({ id, src: `assets/travel/${path}.webp`, caption });
 
 // Illustrative seed records, never represented as the owner's actual journeys.
@@ -45,12 +44,6 @@ function validateFields(record) {
   for (const field of ['startDate', 'endDate']) validateDiaryDate(record[field] || '');
   if (record.startDate && record.endDate && record.endDate < record.startDate) throw new Error('结束日期不能早于出发日期。');
 
-  return record;
-}
-
-export function validateRecord(record) {
-  validateFields(record);
-  cleanDiaryDays(getDiaryDays(record));
   return record;
 }
 

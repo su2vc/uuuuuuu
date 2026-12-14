@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { asset } from '../../shared/assets.js';
 import { JournalGate } from './JournalGate.jsx';
-import { JournalWorkspace } from './JournalWorkspace.jsx';
 import './travel.css';
 import './diary.css';
 
+const JournalWorkspace = lazy(() => import('./JournalWorkspace.jsx'));
 const endpoint = import.meta.env.VITE_TRAVEL_API ||
   (import.meta.env.PROD ? 'https://travel-journal-cpzgkstamb.cn-hongkong.fcapp.run' : '');
 const paper = { '--travel-paper-texture': 'url("' + asset('assets/travel/paper-grain.webp') + '")' };

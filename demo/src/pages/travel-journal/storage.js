@@ -1,4 +1,5 @@
-import { cleanRecord, exampleRecords, IMAGE_TYPES, MAX_FILE_BYTES } from './records.js';
+import { cleanRecord, exampleRecords } from './records.js';
+import { IMAGE_TYPES, MAX_FILE_BYTES } from './diary.js';
 
 const DATABASE = 'uu-travel-journal';
 const VERSION = 1;
@@ -20,6 +21,12 @@ function readRecord(row) {
       { id: 'kyoto-rest', time: '10:30', note: '离开前又去了那座小庭院。回程的车票夹在书里，带走了一片落叶。', photos: [garden] },
     ] },
   ] });
+}
+
+// A backup adds memories. New IDs ensure existing work is never overwritten.
+export function prepareImport(records) {
+  if (!Array.isArray(records) || records.length > 500) throw new Error('备份最多支持 500 条记录。');
+  return records.map(row => ({ ...cleanRecord(row), id: crypto.randomUUID(), isExample: false }));
 }
 
 export function createTravelRepository({ indexedDB = globalThis.indexedDB, databaseName = DATABASE } = {}) {
@@ -82,10 +89,7 @@ export function createTravelRepository({ indexedDB = globalThis.indexedDB, datab
       return clean;
     },
     async importRecords(records) {
-      if (!Array.isArray(records) || records.length > 500) throw new Error('备份最多支持 500 条记录。');
-      const clean = records.map(cleanRecord);
-      // A backup adds memories atomically. IDs are renewed so existing work is never overwritten.
-      const imported = clean.map(record => ({ ...record, id: crypto.randomUUID(), isExample: false }));
+      const imported = prepareImport(records);
       await transaction(['records'], 'readwrite', tx => {
         for (const record of imported) tx.objectStore('records').put(record);
       });

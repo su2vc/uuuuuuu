@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { List } from '@phosphor-icons/react';
-import { asset, imageCrossOrigin } from '../../shared/assets.js';
+import { asset, imageCrossOrigin } from './assets.js';
 import { wheelDelta } from './wheelGesture.js';
 import { createTimelineMotion } from './timelineMotion.js';
 import { formatPlayPeriod } from './playPeriod.js';

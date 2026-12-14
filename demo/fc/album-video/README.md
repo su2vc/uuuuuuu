@@ -10,7 +10,7 @@
 
 ## 部署与权限
 
-1. 在 demo/fc/album-video 下运行 `npm ci --ignore-scripts`，在 demo 下运行 `node fc/album-video/package.mjs`。将 demo/dist/album-video-fc.zip 仅部署到 FC。包内含 Node.js 服务、OSS SDK 和初始素材清单。新增游戏或更新初始素材后重新打包。
+1. 在 demo 下运行 `npm run fc:album`。将 demo/dist/album-video-fc.zip 仅部署到 FC。包内含 Node.js 服务、OSS SDK 和初始素材清单。新增游戏或更新初始素材后重新打包。
 2. 香港区 FC 3.0 Web 函数 album-video 使用 Node.js 24 公共层，命令 `/opt/nodejs24/bin/node index.js`，端口 9000，超时 60 秒。使用专用 RAM 角色 UUAlbumVideoFC 和平台注入的临时凭证，基础权限见 ram-policy.json。函数环境变量 JOURNAL_KEY 为独立 32 字节随机密钥的 Base64 编码。
 3. 仅绑定带 Basic 认证的 HTTPS 触发器 album-api。函数信任触发器校验密码，只额外检查用户名，切勿配置匿名调用。只允许 POST。触发器处理跨域预检，来源 https://7uuuuuuu.cn，允许 Authorization 和 Content-Type。更换站点时同步更新 EDITOR_ORIGIN 和 OSS 跨域规则。
 4. uu-memories-1 保留防盗链，跨域 PUT 允许上述来源及 Content-Type，暴露 ETag。照片上传默认关闭。确需开启时，用 `node photo-policy.mjs` 生成附加权限供核对，仅允许列出现有游戏的 photos 目录、写入其中以 editor- 开头的新图片。绑定角色并确认权限后配置 PHOTO_UPLOAD=true。无需授予删除或匿名列目录权限。

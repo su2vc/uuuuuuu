@@ -1,45 +1,44 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Check, Compass, DotsThree, DownloadSimple, MagnifyingGlass, MapPin, MapTrifold, PencilSimpleLine, Plus, UploadSimple, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, Compass, MagnifyingGlass, MapPin, MapTrifold, PencilSimpleLine, Plus, X } from '@phosphor-icons/react';
 import { asset } from '../../shared/assets.js';
 import { MapPanel } from './map/MapPanel.jsx';
 import { CITY_MAP_ZOOM } from './map/config.js';
 import { createTravelRepository } from './storage.js';
-import { exportFile, importFile } from './archive.js';
+import { JournalMenu } from './JournalMenu.jsx';
+import { useJournalStorage } from './useJournalStorage.js';
 import catalog from 'virtual:travel-catalog';
 import { createBoundaryService, findArea, matchRecordArea } from './boundaries.js';
 import { cleanRecord, formatTravelDates } from './records.js';
 import { createDiaryDay, createDiaryEntry, nextDiaryDate } from './diary.js';
-import { ConflictError } from './cloud.js';
 import { TravelDiary } from './TravelDiary.jsx';
 import { searchPlaces } from './geocoding.js';
 import { regionContainsPoint, regionLevelLabel, sameCity } from './regions.js';
 import { usePhotoURLs } from './usePhotoURLs.js';
 import { RecordEditor, TravelList, PhotoViewer } from './TravelDialogs.jsx';
 
-
-const dateText = () => new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-
-export function JournalWorkspace({ cloud, initialRows, onLock }) {
+export default function JournalWorkspace({ cloud, initialRows, onLock }) {
   const repository = useMemo(() => createTravelRepository(), []);
   const boundaries = useMemo(() => createBoundaryService({ catalog, baseURL: asset('pages/travel-journal/boundaries/'), repository }), [repository]);
-  const [records, setRecords] = useState([]), [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState('');
   const [countries, setCountries] = useState([]), [areas, setAreas] = useState([]);
   const [browseCountry, setBrowseCountry] = useState(''), [parentArea, setParentArea] = useState(null);
   const [boundaryLoading, setBoundaryLoading] = useState(true), [boundaryError, setBoundaryError] = useState(''), [boundaryAttempt, setBoundaryAttempt] = useState(0);
+  const [toast, setToast] = useState(''), [tab, setTab] = useState('map'), [mobileExpanded, setMobileExpanded] = useState(false);
+  const [picking, setPicking] = useState(false), [draft, setDraft] = useState(null), [editing, setEditing] = useState(false);
+  const [query, setQuery] = useState(''), [searching, setSearching] = useState(false), [searchError, setSearchError] = useState(''), [results, setResults] = useState([]), [candidate, setCandidate] = useState(null);
+  const [viewer, setViewer] = useState(null), [locating, setLocating] = useState(false);
+  const [diaryDayId, setDiaryDayId] = useState(''), [editorTarget, setEditorTarget] = useState({ dayId: '', entryId: '' });
+  const map = useRef(null), searchRequest = useRef(null), cityRequest = useRef(null), searchInput = useRef(null);
+  const mounted = useRef(false), boundaryRequest = useRef(0), requestedDataset = useRef('');
+  const { records, ready, storageError, saving, progress, conflict, saveError, resetError,
+    saveDraft, backupBusy, exportBackup, importBackup, usage } = useJournalStorage({
+    cloud, initialRows, repository, setSelectedId, setToast, mounted,
+  });
   const locatedRecords = useMemo(() => records.map(record => {
     const area = matchRecordArea(record, areas);
     return area ? { ...record, place: area.place, country: area.country, longitude: area.longitude, latitude: area.latitude, region: area.region } : record;
   }), [records, areas]);
   const visible = usePhotoURLs(locatedRecords);
-  const [storageError, setStorageError] = useState(''), [ready, setReady] = useState(false);
-  const [toast, setToast] = useState(''), [tab, setTab] = useState('map'), [mobileExpanded, setMobileExpanded] = useState(false);
-  const [picking, setPicking] = useState(false), [draft, setDraft] = useState(null), [editing, setEditing] = useState(false), [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('');
-  const [query, setQuery] = useState(''), [searching, setSearching] = useState(false), [searchError, setSearchError] = useState(''), [results, setResults] = useState([]), [candidate, setCandidate] = useState(null);
-  const [progress, setProgress] = useState(''), [conflict, setConflict] = useState(false);
-  const [viewer, setViewer] = useState(null), [backupBusy, setBackupBusy] = useState(false), [locating, setLocating] = useState(false);
-  const [diaryDayId, setDiaryDayId] = useState(''), [editorTarget, setEditorTarget] = useState({ dayId: '', entryId: '' });
-  const map = useRef(null), importInput = useRef(null), searchRequest = useRef(null), cityRequest = useRef(null), searchInput = useRef(null);
-  const mounted = useRef(false), boundaryRequest = useRef(0), requestedDataset = useRef('');
   const allPhotos = useMemo(() => visible.flatMap(record => record.days.flatMap(day =>
     day.entries.flatMap(entry => entry.photos.map(photo => ({
       ...photo, context: [record.place, day.date, entry.time].filter(Boolean).join(' · '),
@@ -70,16 +69,7 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
 
   useEffect(() => {
     mounted.current = true;
-    let cancelled = false;
-    if (cloud) {
-      setRecords(initialRows);
-      setSelectedId(initialRows[0]?.id);
-      setReady(true);
-    } else repository.initialize().then(() => repository.list()).then(rows => {
-      if (!cancelled) { setRecords(rows); setSelectedId((rows.find(row => !row.isExample) || rows[0])?.id); setReady(true); }
-    }).catch(() => { if (!cancelled) setStorageError('浏览器存储暂不可用，请使用普通浏览模式后刷新。'); });
     return () => {
-      cancelled = true;
       mounted.current = false;
       searchRequest.current?.abort();
       cityRequest.current?.abort();
@@ -87,7 +77,7 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
         if (!mounted.current) { boundaries.dispose(); repository.close().catch(() => {}); }
       }, 0);
     };
-  }, [repository, boundaries, cloud, initialRows]);
+  }, [repository, boundaries]);
 
   useEffect(() => {
     let cancelled = false;
@@ -164,8 +154,7 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
     cityRequest.current?.abort();
     setLocating(false);
     setTab('map');
-    setConflict(false);
-    setSaveError('');
+    resetError();
     setCandidate(null);
     setResults([]);
     const day = createDiaryDay();
@@ -232,44 +221,19 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
     }
     setDraft(record);
     setEditorTarget({ dayId: day?.id || '', entryId: entry?.id || entryId });
-    setConflict(false);
-    setSaveError('');
+    resetError();
     setEditing(true);
     setPicking(false);
   };
 
   const save = async (dayId, asCopy = false) => {
-    if (saving || (conflict && !asCopy)) return;
-    setSaving(true);
-    setSaveError('');
-    setProgress('');
-    try {
-      const record = cleanRecord({
-        ...draft, isExample: false, updatedAt: new Date().toISOString(),
-        ...(asCopy ? { id: crypto.randomUUID(), title: draft.title.slice(0, 113) + '（副本）' } : {}),
-      });
-      if (cloud) {
-        if (asCopy) await cloud.list();
-        const rows = await cloud.write([record], setProgress);
-        if (!mounted.current) return;
-        setRecords(rows);
-      } else {
-        await repository.save(record);
-        if (!mounted.current) return;
-        setRecords(previous => [record, ...previous.filter(item => item.id !== record.id)]);
-      }
-      setSelectedId(record.id);
-      setDiaryDayId(dayId || '');
-      setEditing(false);
-      setDraft(null);
-      setToast(cloud ? '这段回忆已保存到云端。' : '已保存在此浏览器，尚未连接云端。');
-      map.current?.focus([record.longitude, record.latitude], CITY_MAP_ZOOM);
-    } catch (error) {
-      if (!mounted.current) return;
-      if (error instanceof ConflictError) setConflict(true);
-      setSaveError(error.name === 'QuotaExceededError' ? '浏览器空间不足，请先导出备份。'
-        : error instanceof TypeError ? '无法确认保存结果，请检查网络。草稿仍在本页。' : error.message || '保存失败，请重试。');
-    } finally { if (mounted.current) { setSaving(false); setProgress(''); } }
+    const record = await saveDraft(draft, asCopy);
+    if (!record || !mounted.current) return;
+    setSelectedId(record.id);
+    setDiaryDayId(dayId || '');
+    setEditing(false);
+    setDraft(null);
+    map.current?.focus([record.longitude, record.latitude], CITY_MAP_ZOOM);
   };
 
   const search = async event => {
@@ -322,65 +286,20 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
     setSearchError('该位置的区域数据暂不可用，请从区域菜单中选择。');
   };
 
-  const exportBackup = async () => {
-    setBackupBusy(true);
-    try {
-      const { file: blob, extension } = await exportFile(cloud ? await cloud.materialize() : records);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url; anchor.download = `旅行手帐-${dateText()}.${extension}`; anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setToast('备份已准备好，请收好下载的文件。');
-    } catch (error) { setToast(error.message || '备份导出失败，请稍后重试。'); }
-    finally { setBackupBusy(false); setProgress(''); }
-  };
-
-  const restoreRecords = async rows => {
-    if (!mounted.current) return;
-    const imported = cloud ? rows.map(row => ({ ...row, id: crypto.randomUUID(), isExample: false })) : await repository.importRecords(rows);
-    if (cloud) setRecords(await cloud.write(imported, setProgress));
-    else setRecords(previous => [...imported, ...previous]);
-    if (!mounted.current) return;
-    if (imported[0]) {
-      setCandidate(null);
-      setDiaryDayId('');
-      setSelectedId(imported[0].id);
-      map.current?.focus([imported[0].longitude, imported[0].latitude], CITY_MAP_ZOOM);
-    }
-    setToast(`已收好 ${imported.length} 条回忆，原有记录仍保留。`);
-  };
-
-  const importBackup = async event => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setBackupBusy(true);
-    try {
-      await restoreRecords(await importFile(file));
-    } catch (error) { setToast(error.message || '备份导入失败，请检查文件。'); }
-    finally { setBackupBusy(false); setProgress(''); }
+  const restore = async file => {
+    const first = await importBackup(file);
+    if (!first || !mounted.current) return;
+    setCandidate(null);
+    setDiaryDayId('');
+    setSelectedId(first.id);
+    map.current?.focus([first.longitude, first.latitude], CITY_MAP_ZOOM);
   };
 
   return <div className="travel-page" style={{ '--travel-paper-texture': `url("${asset('assets/travel/paper-grain.webp')}")`, '--travel-tape-image': `url("${asset('assets/travel/peach-tape.png')}")` }}>
     <header className="travel-header">
       <button className="travel-brand" onClick={showWorld} aria-label="旅行手帐，回到世界地图"><MapTrifold size={38} weight="duotone" /><span>旅行手帐</span></button>
       <nav aria-label="旅行导航"><button className={tab === 'map' ? 'is-active' : ''} onClick={showWorld}>世界地图</button><button className={tab === 'list' ? 'is-active' : ''} onClick={() => setTab('list')}>我的旅程</button><button onClick={() => { if (allPhotos.length) setViewer({ photos: allPhotos, index: 0 }); else setToast('还没有可以翻看的照片或视频。'); }}>旅行回忆</button></nav>
-      <div className="travel-header-end">
-        <span className="travel-sync-status">{cloud ? '云端手帐' : '仅本机'}</span>
-        <details className="travel-backup-menu">
-          <summary aria-label="备份与保存选项"><DotsThree size={28} /></summary>
-          <div onClick={event => {
-            if (event.target.closest('button')) event.currentTarget.parentElement.open = false;
-          }}>
-            <strong>{cloud ? '我的云端手帐' : '本机预览 · 未连接云端'}</strong>
-            <button disabled={!ready || backupBusy} onClick={exportBackup}><DownloadSimple size={17} /> 导出备份</button>
-            <button disabled={!ready || backupBusy} onClick={() => importInput.current?.click()}><UploadSimple size={17} /> 导入备份</button>
-            {cloud && <button disabled={backupBusy} onClick={onLock}>锁定手帐</button>}
-            <small>{cloud ? '记录与影像保存在私有 OSS' : '记录仅保存在此浏览器'}<br />备份含文字、照片与视频</small>
-          </div>
-        </details>
-        <input type="file" accept="application/json,.json,.travel" hidden ref={importInput} onChange={importBackup} />
-      </div>
+      <JournalMenu usage={usage} ready={ready} busy={backupBusy} onExport={exportBackup} onImport={restore} onLock={onLock} />
     </header>
 
     {storageError && <div className="travel-storage-error" role="alert">{storageError}</div>}

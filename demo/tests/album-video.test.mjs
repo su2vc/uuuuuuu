@@ -91,12 +91,18 @@ test('中文文件名分片直传，失败只重传当前分片，完成后返�
     signatureUrlV4: async (method, seconds, request, key) => {
       assert.match(key, /^uu-video\/games\/peak\/海边-/);
       numbers.push(request.queries.partNumber);
-      return 'signed';
+      return 'https://storage.example.com/part?signature=mock';
     },
     completeMultipartUpload: async (key, id, parts) => assert.deepEqual(parts.map(p => p.number), [1, 2])
   };
   const clip = await uploadClip(file, 'peak', body => run(store, body), () => {}, new AbortController().signal,
-    async () => new Response(null, { status: numbers.length === 2 ? 503 : 200, headers: { ETag: 'a'.repeat(32) } }));
+    async (url, options) => {
+      assert.equal(new URL(url).search, '?signature=mock');
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.referrerPolicy, 'strict-origin');
+      assert.equal(options.headers?.Authorization, undefined);
+      return new Response(null, { status: numbers.length === 2 ? 503 : 200, headers: { ETag: 'a'.repeat(32) } });
+    });
   assert.deepEqual(numbers, ['1','2','2']);
   assert.equal(clip.title, '海边');
   assert.equal(new URL(clip.src).search, '');

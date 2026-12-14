@@ -19,7 +19,7 @@ test('production emits hashed WebP images with transparent masks and relative de
     await writeFile(path.join(assets, 'avatar-birthday.png'), character);
     await writeFile(path.join(assets, 'uploaded.png'), character);
     await writeFile(path.join(root, 'index.html'), '<script type="module" src="./main.js"></script>');
-    await writeFile(path.join(root, 'main.js'), 'import images from "virtual:optimized-images"; window.images = images;');
+    await writeFile(path.join(root, 'main.js'), 'import images from "virtual:optimized-images"; import album from "virtual:album-images"; window.images = { images, album };');
     const result = await build({
       root, configFile: false, base: './', logLevel: 'silent', plugins: [optimizedImages({
         remoteImages: { 'assets/uploaded.png': 'https://example.oss-cn-hongkong.aliyuncs.com/uu-album/uploaded.webp' },

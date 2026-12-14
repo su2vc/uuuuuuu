@@ -114,7 +114,7 @@ function simulatedService() {
       return 'https://storage.example.com/' + key;
     },
   };
-  const state = { storage, writes, fail: false };
+  const state = { storage, writes, actions: [], fail: false };
   state.connect = () => createJournalClient(endpoint, password, async (url, options) => {
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');
@@ -123,6 +123,8 @@ function simulatedService() {
       assert.ok(!options.body.includes('风起'));
       try {
         const request = JSON.parse(options.body);
+        state.actions.push(request.action);
+        if (request.action === 'commit' && state.stopBeforeCommit) throw new TypeError('离线');
         const result = await run(oss, request);
         if (request.action === 'commit' && state.loseResponse) throw new Error('响应中断');
         return Response.json(result);
@@ -180,13 +182,15 @@ test('partial uploads stay invisible, retry skips completed bytes, other devices
   await assert.rejects(connect().list(), /校验失败/);
 });
 
-test('retrying a lost commit response and saving unchanged rows never duplicate a revision', async () => {
+test('verifying a lost commit response and saving unchanged rows never duplicate a revision', async () => {
   const service = simulatedService();
   const client = service.connect();
   await client.list();
   const draft = trip();
   service.loseResponse = true;
-  await assert.rejects(client.write([draft]), /响应中断/);
+  const saved = await client.write([draft]);
+  assert.equal(saved[0].id, draft.id);
+  assert.deepEqual(service.actions.slice(-2), ['commit', 'current']);
   service.loseResponse = false;
   const rows = await client.write([draft]);
   await client.write(rows);
@@ -247,4 +251,39 @@ test('untouched illustration shows timed entries, personal edits never receive s
   await repo.save(record);
   assert.deepEqual((await repo.list())[0], record);
   await repo.close();
+});
+
+test('a lost save that did not reach OSS is never reported as successful', async () => {
+  const service = simulatedService();
+  const client = service.connect();
+  await client.list();
+  service.stopBeforeCommit = true;
+  await assert.rejects(client.write([trip()]), /离线/);
+  assert.deepEqual(client.usage(), { bytes: 0, files: 0 });
+  assert.deepEqual(await service.connect().list(), []);
+  service.stopBeforeCommit = false;
+  await client.write([trip()]);
+  assert.equal(service.storage.get('travel-journal/v1/revisions.log').size, 65);
+});
+
+test('usage counts each digest once including posters, text edits reuse signed URLs within one session', async () => {
+  const service = simulatedService();
+  const client = service.connect();
+  await client.list();
+  const rows = await client.write([trip(), { ...trip(), id: 'another' }]);
+  const media = rows[0].photos[0].blob;
+  await media.url();
+  service.actions.length = 0;
+  const edited = await client.write([{ ...rows[0], title: '只改标题' }]);
+  assert.equal(edited[0].photos[0].blob, media);
+  await edited[0].photos[0].blob.url();
+  assert.deepEqual(client.usage(), { bytes: 10, files: 2 });
+  assert.deepEqual(service.actions, ['upload', 'commit']);
+  service.actions.length = 0;
+  await client.write([{ ...trip(), id: 'reselected' }]);
+  assert.deepEqual(service.actions, ['upload', 'commit'], 'reselecting known content does not request a media upload');
+  const other = await service.connect().list();
+  assert.notEqual(other[0].photos[0].blob, media);
+  client.close();
+  assert.equal(client.usage().bytes, 0);
 });

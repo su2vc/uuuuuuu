@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
+const albumId = 'virtual:album-images';
 const moduleId = 'virtual:optimized-images';
 const resolvedId = `\0${moduleId}`;
 
@@ -20,13 +21,18 @@ export function optimizedImages({ remoteImages = {} } = {}) {
   return {
     name: 'optimized-images',
     configResolved(value) { config = value; },
-    resolveId(id) { if (id === moduleId) return resolvedId; },
+    resolveId(id) {
+      if (id === moduleId || id === albumId) return '\0' + id;
+    },
     async load(id) {
+      if (id === '\0' + albumId) {
+        return 'export default ' + JSON.stringify(config.command === 'build' ? remoteImages : {}) + ';';
+      }
       if (id !== resolvedId) return;
       if (config.command !== 'build') return 'export default {};';
       const files = (await imageFiles(path.join(config.publicDir, 'assets')))
         .filter(file => !Object.hasOwn(remoteImages, path.relative(config.publicDir, file).split(path.sep).join('/')));
-      const entries = Object.entries(remoteImages).map(([key, url]) => `${JSON.stringify(key)}: ${JSON.stringify(url)}`);
+      const entries = [];
       let originalBytes = 0;
       let optimizedBytes = 0;
       // Bound decoder memory while processing large source images.

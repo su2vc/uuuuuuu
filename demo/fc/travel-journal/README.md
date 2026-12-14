@@ -18,7 +18,7 @@
 
 1. 创建独立的标准存储私有桶，开启[桶级阻止公共访问](https://help.aliyun.com/zh/oss/user-guide/block-public-access/)，建议启用服务端加密。不要调整全局开关或纪念册桶。此实现用内容摘要和禁止覆盖请求头，建议使用未开启版本控制的新桶。在中国内地优先绑定[已备案的自定义域名](https://help.aliyun.com/zh/icp-filing/basic-icp-service/product-overview/use-oss)，如 travel-media.example.com，配置 HTTPS 证书。确认[默认公网域名使用限制](https://help.aliyun.com/zh/oss/publicendpointforbidden-error-when-upload-object)。若备案尚未就绪，可以先在香港用独立私有桶验证，仍需评估内地访问速度。
 2. OSS CORS 仅允许实际站点 Origin，方法 GET、PUT，允许请求头 Content-Type、x-oss-forbid-overwrite。禁止匿名读和公共缓存。给新 FC 角色绑定 [权限模板](ram-policy.json)，先将其中三处 REPLACE_TRAVEL_BUCKET 替换为实际桶名。不要复用纪念册角色。
-3. 在 demo 下执行 `npm ci --prefix fc/travel-journal --ignore-scripts` 和 `node fc/travel-journal/package.mjs`。仅向新的 FC Web 函数部署 `dist/travel-journal-fc.zip`。选 Node.js 24 公共层，启动命令 `/opt/nodejs24/bin/node index.mjs`，端口 9000，保留角色[临时凭证环境变量](https://help.aliyun.com/zh/functioncompute/environment-variables)。ZIP 只包括函数入口和 SDK 依赖，静态网站只部署 dist/client。
+3. 在 demo 下执行 `npm run fc:travel`。仅向新的 FC Web 函数部署 `dist/travel-journal-fc.zip`。选 Node.js 24 公共层，启动命令 `/opt/nodejs24/bin/node index.mjs`，端口 9000，保留角色[临时凭证环境变量](https://help.aliyun.com/zh/functioncompute/environment-variables)。ZIP 只包括函数入口和 SDK 依赖，静态网站只部署 dist/client。
 4. 为函数配置 [HTTPS Basic 触发器](https://help.aliyun.com/zh/functioncompute/configure-basic-authentication-for-an-http-trigger)，账号 travel-owner，独立随机强密码。允许 POST，触发器处理 OPTIONS 预检，CORS 限制实际站点来源及 Authorization、Content-Type 请求头。函数还会校验密码摘要，改密码时同步更新环境变量。请勿把口令、云密钥或摘要写入前端。
 5. 函数配置以下变量。用密码管理器生成至少 24 位随机密码，按 FC 规则包含大小写、数字和符号。在本机 zsh 中使用下方命令计算摘要，输入不回显。
 

@@ -2,7 +2,9 @@
 
 共用密码入口，按密码选择不同页面。应用入口与注册表在 `src/app/`，密码界面在 `src/entry/`，各页面在 `src/pages/<页面 id>/`，共用能力在 `src/shared/`。新增页面见 [架构与扩展说明](../docs/architecture.md)。
 
-当前已接入的页面是游戏纪念册，下文描述它的内容与交互。
+当前包含[旅行手帐](src/pages/travel-journal/README.md)、游戏纪念册和[纪念册编辑室](fc/album-video/README.md)。前端独立加载，云端读写按页面隔离。参见 [OSS 接入与费用核对](../docs/oss-costs.md)。
+
+## 游戏纪念册
 
 React + Vite 纯静态前端，11 款游戏，支持视频、照片组和文字回忆。每次进入默认第一款游戏，进入前的 URL hash 不影响初始选择。新增记录主要修改 `public/content.json`，保持 `schemaVersion: 4`。完整字段说明和可复制示例见 [CONTENT.md](./CONTENT.md)。
 
