@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Check, CloudArrowUp, Compass, DotsThree, DownloadSimple, MagnifyingGlass, MapPin, MapTrifold, PencilSimpleLine, Plus, UploadSimple, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, Compass, DotsThree, DownloadSimple, MagnifyingGlass, MapPin, MapTrifold, PencilSimpleLine, Plus, UploadSimple, X } from '@phosphor-icons/react';
 import { asset } from '../../shared/assets.js';
 import { MapPanel } from './map/MapPanel.jsx';
 import { CITY_MAP_ZOOM } from './map/config.js';
@@ -36,7 +36,6 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
   const [picking, setPicking] = useState(false), [draft, setDraft] = useState(null), [editing, setEditing] = useState(false), [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('');
   const [query, setQuery] = useState(''), [searching, setSearching] = useState(false), [searchError, setSearchError] = useState(''), [results, setResults] = useState([]), [candidate, setCandidate] = useState(null);
   const [progress, setProgress] = useState(''), [conflict, setConflict] = useState(false);
-  const [legacy, setLegacy] = useState([]);
   const [viewer, setViewer] = useState(null), [backupBusy, setBackupBusy] = useState(false), [locating, setLocating] = useState(false);
   const [diaryDayId, setDiaryDayId] = useState(''), [editorTarget, setEditorTarget] = useState({ dayId: '', entryId: '' });
   const map = useRef(null), importInput = useRef(null), searchRequest = useRef(null), cityRequest = useRef(null), searchInput = useRef(null);
@@ -76,9 +75,6 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
       setRecords(initialRows);
       setSelectedId(initialRows[0]?.id);
       setReady(true);
-      repository.list().then(rows => {
-        if (!cancelled) setLegacy(rows.filter(row => !row.isExample));
-      }).catch(() => {}); // Cloud access is independent of optional browser storage.
     } else repository.initialize().then(() => repository.list()).then(rows => {
       if (!cancelled) { setRecords(rows); setSelectedId((rows.find(row => !row.isExample) || rows[0])?.id); setReady(true); }
     }).catch(() => { if (!cancelled) setStorageError('浏览器存储暂不可用，请使用普通浏览模式后刷新。'); });
@@ -354,19 +350,6 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
     setToast(`已收好 ${imported.length} 条回忆，原有记录仍保留。`);
   };
 
-  const pendingLocal = legacy.filter(row => !records.some(item => item.id === row.id));
-  const migrate = async () => {
-    setBackupBusy(true);
-    try {
-      const rows = await cloud.write(pendingLocal, setProgress);
-      setRecords(rows);
-      setSelectedId(rows[0].id);
-      setCandidate(null);
-      setToast('已将本机旅程存入云端，原件仍保留。');
-    } catch (error) { setToast(error instanceof ConflictError ? '云端有更新，请重新打开手帐后再导入。' : '导入失败，本机原件已保留。'); }
-    finally { setProgress(''); setBackupBusy(false); }
-  };
-
   const importBackup = async event => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -390,7 +373,6 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
             if (event.target.closest('button')) event.currentTarget.parentElement.open = false;
           }}>
             <strong>{cloud ? '我的云端手帐' : '本机预览 · 未连接云端'}</strong>
-            {cloud && pendingLocal.length > 0 && <button disabled={backupBusy} onClick={migrate}><CloudArrowUp size={17} /> 导入本机的 {pendingLocal.length} 趟旅行</button>}
             <button disabled={!ready || backupBusy} onClick={exportBackup}><DownloadSimple size={17} /> 导出备份</button>
             <button disabled={!ready || backupBusy} onClick={() => importInput.current?.click()}><UploadSimple size={17} /> 导入备份</button>
             {cloud && <button disabled={backupBusy} onClick={onLock}>锁定手帐</button>}
@@ -401,7 +383,6 @@ export function JournalWorkspace({ cloud, initialRows, onLock }) {
       </div>
     </header>
 
-    {cloud && pendingLocal.length > 0 && <div className="travel-storage-error">发现 {pendingLocal.length} 趟未导入的本机旅行。<button disabled={backupBusy} onClick={migrate}>导入云端</button></div>}
     {storageError && <div className="travel-storage-error" role="alert">{storageError}</div>}
     <div className="travel-workspace">
       <section className="travel-map-section" aria-label="我的旅行地图">
