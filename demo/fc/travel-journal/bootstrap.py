@@ -21,7 +21,7 @@ TRIGGER = 'travel-api'
 ROLE = 'UUTravelJournalFC'
 POLICY = 'UUTravelJournalObjects'
 USER = 'travel-owner'
-SOURCE = 'https://raw.githubusercontent.com/su2vc/uuuuuuu'
+SOURCE = 'https://api.github.com/repos/su2vc/uuuuuuu/contents'
 
 
 def digest(data):
@@ -53,8 +53,9 @@ def package(ref):
     if not re.fullmatch('[0-9a-f]{40}', ref):
         raise ValueError('需要指定完整 Git 提交号')
     for name in ('index.mjs', 'package.json', 'package-lock.json', 'ram-policy.json'):
-        url = f'{SOURCE}/{ref}/demo/fc/travel-journal/{name}'
-        subprocess.run(['curl', '--retry', '2', '-fsSL', '--max-time', '30',
+        url = f'{SOURCE}/demo/fc/travel-journal/{name}?ref={ref}'
+        subprocess.run(['curl', '--retry', '2', '--retry-all-errors', '-H',
+                        'Accept: application/vnd.github.raw+json', '-fsSL', '--max-time', '30',
                         '--proto', '=https', '-o', name, url], check=True)
     subprocess.run(['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund',
                     '--registry=https://registry.npmjs.org'], check=True)
@@ -63,42 +64,14 @@ def package(ref):
 
 
 def runtime():
-    # Only use the existing runtime and public Node layer. No album role or variables.
-    album = fc('GET', '/album-video')
-    layers = [item if isinstance(item, str) else item['arn'] for item in album['layers']]
-    node = [arn for arn in layers if 'nodejs24' in arn.lower()]
-    if len(node) != 1 or not album['runtime'].startswith('custom'):
-        raise RuntimeError('未找到 Node.js 24 公共层，已停止')
-    return dict(runtime=album['runtime'], handler=album['handler'], layers=node,
+    return dict(runtime='custom.debian12', handler='index.handler',
+                layers=['acs:fc:cn-hongkong:official:layers/Nodejs24/versions/2'],
                 customRuntimeConfig=dict(command=['/opt/nodejs24/bin/node', 'index.mjs'], port=9000))
 
 
 def basic_config(password):
-    # Infer the provider field names, never reuse users, passwords or other values.
-    source = fc('GET', '/album-video/triggers/album-api')['triggerConfig']
-    config = json.loads(source) if isinstance(source, str) else source
-    kind = config['authType']
-    if kind.lower() != 'basic':
-        raise RuntimeError('未找到 Basic 认证模板')
-    raw = config.get('authConfig')
-    auth = json.loads(raw) if isinstance(raw, str) and raw else raw
-    users = None
-    if isinstance(auth, dict):
-        for key, value in auth.items():
-            if key.lower() not in ('users', 'userlist', 'credentials'):
-                continue
-            if isinstance(value, list) and value and isinstance(value[0], dict):
-                fields = {k.lower(): k for k in value[0]}
-                username = fields.get('username', fields.get('name'))
-                if username and 'password' in fields:
-                    users = {key: [{username: USER, fields['password']: password}]}
-            elif isinstance(value, dict) and 'album-editor' in value:
-                users = {key: {USER: password}}
-    if isinstance(auth, dict) and 'album-editor' in auth and len(auth) == 1:
-        users = {USER: password}
-    if not users:
-        raise RuntimeError('未能确认 Basic 用户字段，已停止。请使用 FC 控制台创建独立认证触发器。')
-    return dict(authType=kind, authConfig=json.dumps(users), methods=['POST'],
+    return dict(authType='basic', authConfig=dict(users=[dict(username=USER, password=password)]),
+                methods=['POST'],
                 corsConfig=dict(allowOrigins=[ORIGIN], allowMethods=['POST'],
                                 allowHeaders=['Authorization', 'Content-Type'], maxAge=600))
 
@@ -140,7 +113,13 @@ def provision(ref, password):
                             cpu=0.35, diskSize=512, instanceConcurrency=8, internetAccess=True,
                             timeout=60, environmentVariables=env, code=dict(zipFile=code)))
     for _ in range(20):
-        if fc('GET', '/' + FUNCTION).get('state') == 'Active':
+        status = fc('GET', '/' + FUNCTION)
+        state, update = status.get('state'), status.get('lastUpdateStatus')
+        if state == 'Failed' or update == 'Failed':
+            raise RuntimeError('旅行函数部署失败，请检查函数配置')
+        # FC can return null for both status fields on a ready custom runtime.
+        if state == 'Active' or (not state and update in (None, 'Successful')
+                                 and (status.get('codeSize') or 0) > 0):
             break
         time.sleep(3)
     else:

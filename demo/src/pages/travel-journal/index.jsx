@@ -5,7 +5,8 @@ import { JournalWorkspace } from './JournalWorkspace.jsx';
 import './travel.css';
 import './diary.css';
 
-const endpoint = import.meta.env.VITE_TRAVEL_API;
+const endpoint = import.meta.env.VITE_TRAVEL_API ||
+  (import.meta.env.PROD ? 'https://travel-journal-cpzgkstamb.cn-hongkong.fcapp.run' : '');
 const paper = { '--travel-paper-texture': 'url("' + asset('assets/travel/paper-grain.webp') + '")' };
 
 export default function TravelJournalPage() {

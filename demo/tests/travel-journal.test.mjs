@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { IDBFactory } from 'fake-indexeddb';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { createTravelRepository, encodeBackup, decodeBackup } from '../src/pages/travel-journal/storage.js';
@@ -22,6 +22,17 @@ test('travel password opens a separate page and album entry remains intact', () 
     assert.deepEqual(entryDecision(password), { granted: false, pageId: null });
   }
   assert.deepEqual(entryDecision('1020'), { granted: true, pageId: 'game-album' });
+});
+
+test('the published journal includes the private login even without a repository variable', async () => {
+  const assets = new URL('../dist/client/assets/', import.meta.url);
+  for (const name of await readdir(assets)) {
+    if (!name.endsWith('.js')) continue;
+    const chunk = await readFile(new URL(name, assets), 'utf8');
+    // Vite removes the login branch when the entry defaults to local storage.
+    if (chunk.includes('travel-owner:') && chunk.includes('手帐管理密码')) return;
+  }
+  assert.fail('生产构建缺少旅行手帐云端登录入口');
 });
 
 test('reopening the repository preserves edits and uploaded photo bytes', async () => {
