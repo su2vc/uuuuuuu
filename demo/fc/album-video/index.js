@@ -1,6 +1,3 @@
-const { timingSafeEqual, createHash } = require('node:crypto');
-const hash = text => createHash('sha256').update(text).digest();
-
 async function respond({ origin, authorization, method, data }, credentials) {
   const allowed = process.env.EDITOR_ORIGIN || 'https://7uuuuuuu.cn';
   // FC's authenticated HTTP trigger supplies CORS headers, including on failures.
@@ -10,13 +7,14 @@ async function respond({ origin, authorization, method, data }, credentials) {
   if (method === 'OPTIONS') return reply(200, {});
   if (method !== 'POST') return reply(405, { error: '请求方式错误' });
   if (data.length > 512 * 1024) return reply(413, { error: '清单太大' });
+  // Password verification belongs to the FC Basic trigger. Never expose this
+  // handler through an anonymous trigger. Restrict the verified account here.
+  if (!authorization?.startsWith('Basic ') ||
+      !Buffer.from(authorization.slice(6), 'base64').toString().startsWith('album-editor:')) {
+    return reply(401, { error: '请使用管理密码登录' });
+  }
   let body;
   try { body = JSON.parse(data); } catch { return reply(400, { error: '请求格式错误' }); }
-  const token = process.env.EDITOR_TOKEN;
-  const publicRead = body?.action === 'published' && process.env.ALBUM_PUBLISHED === 'true';
-  if (!publicRead && (!token || token.length < 24 || !timingSafeEqual(hash(authorization || ''), hash('Bearer ' + token)))) {
-    return reply(401, { error: '管理口令不正确或尚未配置' });
-  }
   if (!body?.action) return reply(400, { error: '缺少操作' });
   const { bucket, region, run, ClientError } = await import('./catalog.mjs');
   try {
@@ -24,7 +22,7 @@ async function respond({ origin, authorization, method, data }, credentials) {
     const oss = new OSS({ bucket, region, secure: true, authorizationV4: true,
       accessKeyId: credentials.accessKeyId, accessKeySecret: credentials.accessKeySecret,
       stsToken: credentials.securityToken });
-    const result = await run(oss, require('./seed.json'), publicRead ? { action: 'read' } : body);
+    const result = await run(oss, require('./seed.json'), body);
     return reply(200, result);
   } catch (error) {
     if (error instanceof ClientError) return reply(error.status, { error: error.message });

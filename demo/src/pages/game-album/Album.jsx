@@ -7,11 +7,11 @@ import { formatPlayPeriod } from './playPeriod.js';
 import { useKeepsakeAudio } from '../../shared/audio/KeepsakeSound.jsx';
 import { pageHash, parsePageHash } from '../../shared/navigation.js';
 export function Album({
-  content
+  content, previewGame
 }) {
   const games = content.games;
   const audio = useKeepsakeAudio();
-  const initial = 0;
+  const initial = Math.max(0, games.findIndex(g => g.id === previewGame));
   const [selected, setSelected] = useState(initial),
     [viewer, setViewer] = useState(null),
     [indexOpen, setIndexOpen] = useState(false),
@@ -31,7 +31,7 @@ export function Album({
     selectedRef.current = index;
     setSelected(index);
     setVisitedIds(previous => new Set(previous).add(games[index].id));
-    history.replaceState(null, '', pageHash('game-album', [games[index].id]));
+    if (!previewGame) history.replaceState(null, '', pageHash('game-album', [games[index].id]));
   };
   useLayoutEffect(() => {
     if (panel.current) panel.current.scrollTop = scrolls.current[selected] || 0;
@@ -43,6 +43,7 @@ export function Album({
     audio.play('page');
   }, [selected, audio.play]);
   useEffect(() => {
+    if (previewGame) return;
     history.replaceState(null, '', pageHash('game-album', [games[0].id]));
     const hash = () => {
       const { pageId, segments } = parsePageHash(location.hash);
@@ -52,7 +53,7 @@ export function Album({
     };
     window.addEventListener('hashchange', hash);
     return () => window.removeEventListener('hashchange', hash);
-  }, [games]);
+  }, [games, previewGame]);
   const toggleVideos = () => setExpandedVideoIds(previous => {
     const next = new Set(previous);
     if (next.has(game.id)) next.delete(game.id);

@@ -33,3 +33,15 @@ export async function uploadClip(file, game, call, progress, signal, send = fetc
     throw error;
   }
 }
+
+export async function uploadPhoto(file, game, call, signal, send = fetch) {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 16 * 1024 ** 2) {
+    throw new Error('请选择 16 MB 以内的 JPG、PNG 或 WebP');
+  }
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error('图片无法打开'); });
+  bitmap.close();
+  const { signed, src } = await call({ action: 'signPhoto', game, size: file.size, mime: file.type }, signal);
+  const response = await send(signed, { method: 'PUT', body: file, signal, redirect: 'error' });
+  if (!response.ok) throw new Error('相片上传失败，请重新选择');
+  return { src };
+}

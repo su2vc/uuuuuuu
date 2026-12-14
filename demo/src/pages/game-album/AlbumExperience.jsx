@@ -44,7 +44,7 @@ export default function AlbumExperience({
         {error ? <div><p>内容加载失败</p><p>{error.message}</p><button onClick={() => setAttempt(value => value + 1)}>重试</button></div> : '…'}
       </div>}
     </div>
-    {!entered ? <Opening celebrate={birthday && replays === 0} onComplete={() => setPhase('entered')} onReveal={() => setPhase('revealed')} /> : <button className="opening-replay" aria-label="回到箱子页" onClick={replay}><ArrowClockwise size={18} aria-hidden="true" /></button>}
+    {!entered ? <Opening birthdayTitle={content?.birthdayTitle} celebrate={birthday && replays === 0} onComplete={() => setPhase('entered')} onReveal={() => setPhase('revealed')} /> : <button className="opening-replay" aria-label="回到箱子页" onClick={replay}><ArrowClockwise size={18} aria-hidden="true" /></button>}
     <KeepsakeSoundToggle entered={entered} />
   </>;
 }

@@ -1,3 +1,4 @@
+import { validateSections } from './sections.mjs';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 
 export const bucket = 'uu-memories-1';
@@ -8,6 +9,8 @@ const partSize = 8 * 1024 * 1024;
 const maxSize = 1024 ** 3;
 const prefix = game => 'uu-video/games/' + game + '/';
 const url = key => origin + '/' + key.split('/').map(encodeURIComponent).join('/');
+const photoPrefix = game => 'uu-album/games/' + game + '/photos/';
+const imageTypes = new Map([['image/jpeg','jpg'], ['image/png','png'], ['image/webp','webp']]);
 const conflict = '清单已更新，请重新载入后再编辑';
 
 export class ClientError extends Error {
@@ -41,27 +44,31 @@ async function readJournal(oss, journalKey) {
   try {
     ({ content } = await oss.get(journal, { headers: { 'Cache-Control': 'no-cache' } }));
   } catch (error) {
-    if (error.code === 'NoSuchKey') return { revision: 0, games: {} };
+    if (error.code === 'NoSuchKey') return { revision: 0, games: {}, sections: {}, settings: {} };
     throw error;
   }
-  const games = {};
+  const games = {}, sections = {}, settings = {};
   let position = 0;
   for (const line of content.toString('utf8').trim().split('\n')) {
-    const { game, videos } = unseal(line, position, journalKey);
-    games[game] = videos;
+    const { game, videos, changes, settings: global } = unseal(line, position, journalKey);
+    if (videos) games[game] = videos;
+    if (changes) sections[game] = { ...sections[game], ...changes };
+    if (global) Object.assign(settings, global);
     position += Buffer.byteLength(line) + 1;
   }
-  return { revision: content.length, games };
+  return { revision: content.length, games, sections, settings };
 }
 
-async function inventory(oss, game) {
+async function inventory(oss, game, photos = false) {
+  const dir = photos ? photoPrefix(game) : prefix(game);
+  const fileType = photos ? /^[^/\\]+\.(?:png|jpe?g|webp)$/i : /^[^/\\]+\.mp4$/i;
   const items = [];
   let continuationToken;
   do {
-    const page = await oss.listV2({ prefix: prefix(game), continuationToken, 'max-keys': 500 });
+    const page = await oss.listV2({ prefix: dir, continuationToken, 'max-keys': 500 });
     for (const { name, size } of page.objects) {
-      const file = name.slice(prefix(game).length);
-      if (size && name.startsWith(prefix(game)) && /^[^/\\]+\.mp4$/i.test(file)) {
+      const file = name.slice(dir.length);
+      if (size && name.startsWith(dir) && fileType.test(file)) {
         items.push({ src: url(name), name: file, size });
       }
     }
@@ -70,27 +77,49 @@ async function inventory(oss, game) {
   return items;
 }
 
-async function save(oss, seed, { game, revision, videos }, journalKey) {
+async function videosForSave(oss, original, game, videos, current) {
   check(Array.isArray(videos) && videos.length <= 500);
-  const current = await readJournal(oss, journalKey);
-  if (current.revision !== revision) throw new ClientError(conflict, 409);
-  const old = current.games[game] ?? seed[game];
+  const old = current.games[game] ?? original;
   const available = new Set((await inventory(oss, game)).map(item => item.src));
   const seen = new Set();
-  const records = videos.map(item => {
+  return videos.map(item => {
     check(item && typeof item.src === 'string' && available.has(item.src), '视频不存在或不属于当前游戏');
     check(!seen.has(item.src), '同一视频只能添加一次');
     seen.add(item.src);
     check(typeof item.title === 'string' && item.title.trim() && item.title.length <= 150, '请填写视频标题（最多 150 字）');
     check(typeof item.description === 'string' && item.description.length <= 3000, '描述最多 3000 字');
-    const previous = old.find(v => v.src === item.src) ?? seed[game].find(v => v.src === item.src);
+    const previous = old.find(v => v.src === item.src) ?? original.find(v => v.src === item.src);
     return {
       ...(previous ?? { id: game + '-' + randomUUID(), type: 'video', src: item.src }),
       title: item.title.trim(), description: item.description.trim()
     };
   });
+}
+
+async function save(oss, seed, body, journalKey) {
+  const { game, revision, videos, changes, settings } = body;
+  const current = await readJournal(oss, journalKey);
+  if (current.revision !== revision) throw new ClientError(conflict, 409);
+  const record = { game, at: new Date() };
+  if (videos !== undefined) record.videos = await videosForSave(oss, seed[game].videos, game, videos, current);
+  if (changes) {
+    check(typeof changes === 'object' && !Array.isArray(changes));
+    const known = (current.sections[game]?.photos || []).map(p => p.src);
+    const existing = new Set([...seed[game].images.map(p => p.src), ...known]);
+    if (Array.isArray(changes.photos) && changes.photos.some(p => !existing.has(p?.src))) {
+      check(process.env.PHOTO_UPLOAD === 'true', '图片上传暂未开通');
+      for (const item of await inventory(oss, game, true)) existing.add(item.src);
+    }
+    record.changes = validateSections(changes, seed[game], existing, check);
+  }
+  if (settings) {
+    check(typeof settings.avatarMessage === 'string' && settings.avatarMessage.length <= 5000);
+    check(typeof settings.birthdayTitle === 'string' && settings.birthdayTitle.trim() && settings.birthdayTitle.length <= 20);
+    record.settings = { avatarMessage: settings.avatarMessage.trim(), birthdayTitle: settings.birthdayTitle.trim() };
+  }
+  check(record.videos || record.settings || Object.keys(record.changes || {}).length);
   // OSS accepts only an exact append position, even for two simultaneous saves.
-  const line = seal({ at: new Date(), game, videos: records }, revision, journalKey);
+  const line = seal(record, revision, journalKey);
   try {
     await oss.append(journal, line, {
       position: String(revision), mime: 'application/x-ndjson',
@@ -100,7 +129,7 @@ async function save(oss, seed, { game, revision, videos }, journalKey) {
     if (error.code === 'PositionNotEqualToLength') throw new ClientError(conflict, 409);
     throw error;
   }
-  return { revision: revision + line.length, videos: records };
+  return { revision: revision + line.length, ...record };
 }
 
 export async function run(oss, seed, body, journalKey = Buffer.from(process.env.JOURNAL_KEY || '', 'base64')) {
@@ -108,8 +137,19 @@ export async function run(oss, seed, body, journalKey = Buffer.from(process.env.
   if (action === 'read' || action === 'save') {
     if (journalKey.length !== 32) throw new ClientError('片单加密密钥未配置', 503);
   }
-  if (action === 'read') return readJournal(oss, journalKey);
+  const photoUpload = process.env.PHOTO_UPLOAD === 'true';
+  if (action === 'read') return { ...await readJournal(oss, journalKey), photoUpload };
   check(Object.hasOwn(seed, game) && typeof game === 'string', '游戏不存在');
+  if (action === 'photos' || action === 'signPhoto') {
+    check(photoUpload, '图片上传暂未开通');
+    if (action === 'photos') return { files: await inventory(oss, game, true) };
+    check(Number.isSafeInteger(size) && size > 0 && size <= 16 * 1024 ** 2 && imageTypes.has(body.mime), '请选择 16 MB 以内的 JPG、PNG 或 WebP');
+    const key = photoPrefix(game) + 'editor-' + randomUUID() + '.' + imageTypes.get(body.mime);
+    const signed = await oss.signatureUrlV4('PUT', 300, {
+      headers: { 'content-type': body.mime, 'content-length': String(size) }
+    }, key, ['content-length']);
+    return { signed, src: url(key) };
+  }
   if (action === 'list') return { files: await inventory(oss, game) };
   if (action === 'save') return save(oss, seed, body, journalKey);
   if (action === 'start') {

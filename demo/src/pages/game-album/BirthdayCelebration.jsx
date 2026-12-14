@@ -16,7 +16,7 @@ const confetti = Array.from({
   };
 });
 export function BirthdayCelebration({
-  onComplete
+  title = '生日快乐u', onComplete
 }) {
   const audio = useKeepsakeAudio();
   useEffect(() => {
@@ -53,7 +53,7 @@ export function BirthdayCelebration({
     <div className="birthday-message">
       <span className="birthday-date">10.20</span>
       <span className="birthday-popper" aria-hidden="true">🎉</span>
-      <h2 id="birthday-title">生日快乐u</h2>
+      <h2 id="birthday-title">{title}</h2>
     </div>
   </div>;
 }
