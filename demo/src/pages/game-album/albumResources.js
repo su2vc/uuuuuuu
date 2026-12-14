@@ -1,6 +1,6 @@
 import { asset } from '../../shared/assets.js';
 import { prepareContent } from './content.js';
-import { loadVideoCatalog } from '../../shared/videoCatalog.js';
+import { loadVideoCatalog } from './videoCatalog.js';
 import { imagePreloadGroups, preloadImageGroups } from './imagePreloads.js';
 
 let contentRequest;

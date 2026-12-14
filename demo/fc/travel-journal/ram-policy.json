@@ -1,0 +1,17 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:GetObject",
+        "oss:PutObject"
+      ],
+      "Resource": [
+        "acs:oss:*:*:REPLACE_TRAVEL_BUCKET/travel-journal/v1/revisions.log",
+        "acs:oss:*:*:REPLACE_TRAVEL_BUCKET/travel-journal/v1/media/*",
+        "acs:oss:*:*:REPLACE_TRAVEL_BUCKET/travel-journal/v1/snapshots/*.json"
+      ]
+    }
+  ]
+}

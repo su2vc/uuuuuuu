@@ -1,0 +1,250 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { IDBFactory } from 'fake-indexeddb';
+import { run, authorize, storageOptions } from '../fc/travel-journal/index.mjs';
+import { createJournalClient } from '../src/pages/travel-journal/cloud.js';
+import { cleanRecord, exampleRecords } from '../src/pages/travel-journal/records.js';
+import { clipTime, preparePhoto } from '../src/pages/travel-journal/photos.js';
+import { exportFile, importFile, pack, unpack } from '../src/pages/travel-journal/archive.js';
+import { createTravelRepository, encodeBackup } from '../src/pages/travel-journal/storage.js';
+
+const picture = () => new Blob(['still'], { type: 'image/webp' });
+const clip = () => ({ id: 'boat', caption: '轮渡', duration: 65.7, poster: picture(), blob: new Blob(['movie'], { type: 'video/mp4' }) });
+const trip = () => cleanRecord({ ...exampleRecords[0], id: 'trip', isExample: false, days: [
+  { id: 'd', date: '2026-01-02', entries: [{ id: 'e', time: '09:15', note: '风起', photos: [clip(), { id: 'img', blob: picture() }] }] },
+] });
+
+test('mixed clips and stills keep order, poster, text and bytes through IndexedDB and binary restore', async () => {
+  const indexedDB = new IDBFactory();
+  const repo = createTravelRepository({ indexedDB });
+  const original = trip();
+  const { extension, file } = await exportFile([original]);
+  assert.equal(extension, 'travel');
+  await assert.rejects(encodeBackup([original]), /travel/);
+  const [copy] = await repo.importRecords(await importFile(file));
+  await repo.close();
+  const reopened = createTravelRepository({ indexedDB });
+  const [saved] = await reopened.list();
+  assert.notEqual(copy.id, original.id);
+  assert.equal(saved.days[0].entries[0].time, '09:15');
+  assert.equal(saved.note, '风起');
+  assert.equal(saved.photos[0].caption, '轮渡');
+  assert.equal(clipTime(saved.photos[0].duration), '1:06');
+  assert.equal(await saved.photos[0].blob.text(), 'movie');
+  assert.equal(await saved.photos[0].poster.text(), 'still');
+  assert.equal(await saved.photos[1].blob.text(), 'still');
+  await reopened.close();
+});
+
+test('deduplicate binary attachments and reject damaged or incomplete archives', async () => {
+  const row = trip();
+  const { manifest, files } = await pack([row]);
+  assert.equal(files.size, 2);
+  const wire = JSON.parse(await manifest.text());
+  assert.equal(wire.records[0].photos, undefined);
+  assert.equal(wire.records[0].note, undefined);
+  assert.equal(row.photos[0].blob.type, 'video/mp4');
+  await assert.rejects(unpack(manifest, () => new Blob(['wrong'])), /不完整/);
+  const { file } = await exportFile([row]);
+  await assert.rejects(importFile(file.slice(0, -1)), /不完整/);
+  await assert.rejects(importFile(new Blob([file, 'junk'])), /不完整/);
+  const legacy = await exportFile([cleanRecord(exampleRecords[1])]);
+  assert.equal(legacy.extension, 'json');
+  assert.equal((await importFile(legacy.file))[0].place, '大理');
+});
+
+test('invalid or oversized clips, missing posters, and non-image posters are rejected', async () => {
+  for (const patch of [{ duration: 0 }, { poster: null }, { poster: new Blob(['x'], { type: 'text/html' }) }]) {
+    const record = trip();
+    Object.assign(record.photos[0], patch);
+    assert.throws(() => cleanRecord(record), /视频/);
+  }
+  await assert.rejects(preparePhoto({ type: 'video/mp4', size: 101 * 1024 ** 2 }), /100 MB/);
+  await assert.rejects(preparePhoto(new Blob(['invalid'], { type: 'video/mp4' })), /识别/);
+});
+
+const origin = 'https://example.com';
+const endpoint = 'https://api.example.com/';
+const password = 'Test-Only-Password1!';
+const env = { TRAVEL_ORIGIN: origin, TRAVEL_PASSWORD_SHA256: createHash('sha256').update(password).digest('hex') };
+const header = value => ({ origin, authorization: 'Basic ' + btoa(value) });
+
+test('FC rejects wrong owners, missing config, non-site requests, album bucket and invalid signing inputs', async () => {
+  const good = header('travel-owner:' + password);
+  authorize(good, env);
+  assert.throws(() => authorize(good, {}));
+  assert.throws(() => authorize({ ...good, origin: 'https://other.example' }, env));
+  assert.throws(() => authorize(header('album-editor:' + password), env));
+  assert.throws(() => authorize(header('travel-owner:' + password + 'x'), env));
+  const config = { TRAVEL_BUCKET: 'travel-only', TRAVEL_REGION: 'oss-cn-shanghai', TRAVEL_MEDIA_HOST: 'travel.example.com', ALIBABA_CLOUD_SECURITY_TOKEN: 'token' };
+  assert.equal(storageOptions(config).cname, true);
+  assert.throws(() => storageOptions({ ...config, TRAVEL_BUCKET: 'uu-memories-1' }));
+  const request = { action: 'upload', kind: 'media', type: 'video/mp4', size: 2, hash: 'a'.repeat(64) };
+  for (const patch of [{ action: 'delete' }, { hash: '../album' }, { type: 'text/html' }, { size: 0 }, { size: 101 * 1024 ** 2 }, { kind: 'snapshot' }]) {
+    await assert.rejects(run({}, { ...request, ...patch }), error => error.status === 400);
+  }
+  assert.throws(() => createJournalClient('http://example.com', password));
+});
+
+function simulatedService() {
+  const storage = new Map(), writes = [];
+  const oss = {
+    async head(key) {
+      if (!storage.has(key)) throw Object.assign(new Error(), { status: 404 });
+      return { res: { headers: { 'content-length': storage.get(key).size } } };
+    },
+    async get(key) {
+      if (!storage.has(key)) throw Object.assign(new Error(), { code: 'NoSuchKey' });
+      return { content: Buffer.from(await storage.get(key).arrayBuffer()) };
+    },
+    async append(key, bytes, { position }) {
+      assert.equal(key, 'travel-journal/v1/revisions.log');
+      const file = storage.get(key) || new Blob();
+      if (file.size !== +position) throw Object.assign(new Error(), { code: 'PositionNotEqualToLength' });
+      storage.set(key, new Blob([file, bytes]));
+    },
+    async signatureUrlV4(method, seconds, options, key, additional) {
+      assert.match(key, /^travel-journal\/v1\/(media\/[0-9a-f]{64}|snapshots\/[0-9a-f]{64}\.json)$/);
+      if (method === 'PUT') {
+        assert.equal(options.headers['x-oss-forbid-overwrite'], 'true');
+        assert.deepEqual(additional, ['content-length']);
+      }
+      assert.ok(seconds <= 600);
+      return 'https://storage.example.com/' + key;
+    },
+  };
+  const state = { storage, writes, fail: false };
+  state.connect = () => createJournalClient(endpoint, password, async (url, options) => {
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    if (url === endpoint) {
+      authorize({ origin, authorization: options.headers.Authorization }, env);
+      assert.ok(!options.body.includes('风起'));
+      try {
+        const request = JSON.parse(options.body);
+        const result = await run(oss, request);
+        if (request.action === 'commit' && state.loseResponse) throw new Error('响应中断');
+        return Response.json(result);
+      }
+      catch (error) {
+        if (!error.status) throw error;
+        return Response.json({ error: error.message }, { status: error.status });
+      }
+    }
+    assert.equal(options.headers?.Authorization, undefined);
+    const key = new URL(url).pathname.slice(1);
+    if (options.method === 'PUT') {
+      if (state.fail && writes.length === 1) return new Response('', { status: 500 });
+      assert.equal(options.headers['x-oss-forbid-overwrite'], 'true');
+      assert.equal(storage.has(key), false);
+      storage.set(key, options.body);
+      writes.push(key);
+    }
+    if (options.method !== 'PUT' && key.includes('/media/')) state.mediaReads++;
+    return new Response(storage.get(key));
+  });
+  state.mediaReads = 0;
+  state.oss = oss;
+  return state;
+}
+
+test('partial uploads stay invisible, retry skips completed bytes, other devices open the latest trip without preloading media', async () => {
+  const service = simulatedService();
+  const { storage, writes, connect } = service;
+  const first = connect();
+  await assert.rejects(first.write([trip()]));
+  assert.deepEqual(await first.list(), []);
+  const save = () => first.write([trip(), { ...trip(), id: 'two', title: '第二趟' }]);
+  service.fail = true;
+  await assert.rejects(save(), /上传中断/);
+  assert.deepEqual(await connect().list(), []);
+  service.fail = false;
+  await save();
+  assert.equal(writes.length, 3);
+  assert.match(writes.at(-1), /snapshots/);
+  const second = connect();
+  const rows = await second.list();
+  assert.deepEqual(rows.map(row => row.title), [trip().title, '第二趟']);
+  assert.equal(service.mediaReads, 0);
+  assert.equal((await rows[0].photos[0].blob.url()).startsWith('https://storage.example.com/'), true);
+  await second.write([{ ...rows[0], title: '新标题' }]);
+  const reopened = await connect().list();
+  assert.deepEqual(reopened.map(row => row.title), ['新标题', '第二趟']);
+  assert.equal(service.mediaReads, 0);
+  assert.equal(writes.filter(key => key.includes('/media/')).length, 2);
+  assert.equal(await (await second.materialize())[0].photos[0].blob.text(), 'movie');
+  storage.set(writes[0], new Blob(['wrong']));
+  await assert.rejects(second.materialize(), /不完整/);
+  storage.set(writes.at(-1), new Blob(['{}']));
+  await assert.rejects(connect().list(), /校验失败/);
+});
+
+test('retrying a lost commit response and saving unchanged rows never duplicate a revision', async () => {
+  const service = simulatedService();
+  const client = service.connect();
+  await client.list();
+  const draft = trip();
+  service.loseResponse = true;
+  await assert.rejects(client.write([draft]), /响应中断/);
+  service.loseResponse = false;
+  const rows = await client.write([draft]);
+  await client.write(rows);
+  assert.equal(service.storage.get('travel-journal/v1/revisions.log').size, 65);
+  assert.equal(service.writes.filter(key => key.includes('/snapshots/')).length, 1);
+});
+
+test('stale saves are rejected, a copy preserves the latest cloud changes and the original draft', async () => {
+  const { connect } = simulatedService();
+  const phone = connect(), desktop = connect();
+  await phone.list();
+  await phone.write([trip()]);
+  const [draft] = await desktop.list();
+  await phone.write([{ ...trip(), title: '手机修改' }]);
+  await assert.rejects(desktop.write([{ ...draft, title: '电脑修改' }]), { name: 'ConflictError' });
+  assert.equal((await desktop.list())[0].title, '手机修改');
+  await desktop.write([{ ...draft, id: 'copy', title: '电脑修改' }]);
+  const rows = await phone.list();
+  assert.deepEqual(rows.map(r => r.title), ['电脑修改', '手机修改']);
+});
+
+test('simultaneous writers cannot replace each other at the same append offset', async () => {
+  const { connect, oss, storage } = simulatedService();
+  const left = connect(), right = connect();
+  await Promise.all([left.list(), right.list()]);
+  const append = oss.append;
+  let release;
+  const both = new Promise(resolve => { release = resolve; });
+  let wait = true;
+  oss.append = async (...args) => {
+    if (wait) { wait = false; await both; }
+    else release();
+    return append(...args);
+  };
+  const row = { ...trip(), days: [] };
+  const result = await Promise.allSettled([left.write([row]), right.write([{ ...row, id: 'r' }])]);
+  assert.equal(result.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(result.find(r => r.status === 'rejected').reason.name, 'ConflictError');
+  assert.equal(storage.get('travel-journal/v1/revisions.log').size, 65);
+});
+
+test('only a valid manifest with all referenced attachments can become current', async () => {
+  const { storage, oss } = simulatedService();
+  const { manifest } = await pack([trip()]);
+  const hash = createHash('sha256').update(await manifest.text()).digest('hex');
+  const request = { action: 'commit', hash, revision: 0 };
+  storage.set('travel-journal/v1/snapshots/' + hash + '.json', manifest);
+  await assert.rejects(run(oss, request));
+  assert.deepEqual(await run(oss, { action: 'current' }), { revision: 0, hash: null });
+});
+
+test('untouched illustration shows timed entries, personal edits never receive sample text', async () => {
+  const repo = createTravelRepository({ indexedDB: new IDBFactory() });
+  await repo.initialize();
+  const [kyoto] = await repo.list();
+  assert.deepEqual(kyoto.days.map(day => day.entries.length), [2, 1]);
+  const record = cleanRecord({ ...exampleRecords[0], isExample: false });
+  await repo.save(record);
+  assert.deepEqual((await repo.list())[0], record);
+  await repo.close();
+});

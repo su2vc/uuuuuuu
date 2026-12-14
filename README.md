@@ -6,6 +6,10 @@
 
 前端工程位于 [`demo/`](./demo/)，沿用现有目录以兼容部署。页面配置集中在 [`pageRegistry.js`](./demo/src/app/pageRegistry.js)，新增页面步骤见 [架构与扩展说明](./docs/architecture.md)。
 
+项目以有辨识度的前端设计与交互体验为核心，视觉与动效方向见 [UI 与动效设计参考](./docs/ui-motion-reference.md)。
+
+旅行手帐预览入口密码为 `0101`，支持地图选区、多天图文视频日记、私有 OSS 云端读写及未配置云端时的本机预览，具体能力与数据边界见 [旅行手帐说明](./demo/src/pages/travel-journal/README.md)。
+
 ```sh
 cd demo
 npm ci

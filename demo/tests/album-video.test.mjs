@@ -4,11 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { run as runCatalog } from '../fc/album-video/catalog.mjs';
 import { handler } from '../fc/album-video/index.js';
-import { isClip, mergeCatalog, basicHeader } from '../src/shared/videoCatalog.js';
+import { isClip, mergeCatalog, basicHeader } from '../src/pages/game-album/videoCatalog.js';
 import { validateContent } from '../src/pages/game-album/content.js';
-import { uploadClip } from '../src/pages/album-editor/upload.js';
+import { uploadClip } from '../src/pages/game-album/editor/upload.js';
 
-import { draftFor, diffDraft, applyEdit } from '../src/pages/album-editor/draft.js';
+import { draftFor, diffDraft, applyEdit } from '../src/pages/game-album/editor/draft.js';
 
 const content = JSON.parse(await readFile(new URL('../public/content.json', import.meta.url)));
 const seed = Object.fromEntries(content.games.map(g => [g.id, g.memories.filter(isClip)]));

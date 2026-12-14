@@ -32,6 +32,7 @@ jobs:
         run: npm ci --registry=https://registry.npmjs.org
       - name: Build static site
         env:
+          VITE_TRAVEL_API: ${{ vars.TRAVEL_API }}
           VITE_ALBUM_VIDEO_API: ${{ vars.ALBUM_VIDEO_API }}
         run: npm run build
       - name: Run regression tests and verify build output

@@ -38,6 +38,12 @@ export const pages = createPageRegistry([
     id: 'album-editor',
     title: '纪念册编辑室',
     password: '10201020', // Selector only. FC checks a separate secret on every write.
-    load: () => import('../pages/album-editor/index.jsx'),
+    load: () => import('../pages/game-album/editor/index.jsx'),
+  },
+  {
+    id: 'travel-journal',
+    title: '旅行手帐',
+    password: '0101',
+    load: () => import('../pages/travel-journal/index.jsx'),
   },
 ]);

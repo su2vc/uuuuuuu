@@ -20,10 +20,19 @@ demo/
       *.css
     pages/
       game-album/
-        index.jsx              # 纪念册的唯一对外入口
+        index.jsx              # 游戏纪念册入口
+        editor/                # 独立懒加载的纪念册编辑室
+        videoCatalog.js        # 纪念册的 FC 与视频清单客户端
         AlbumExperience.jsx    # 生日、盒子、相册流程
         birthdayRules.js       # 纪念册专属生日规则
         ...                    # 纪念册组件、内容解析、动效及样式
+      travel-journal/
+        index.jsx              # 旅行会话和页面入口
+        JournalGate.jsx        # 私人手帐身份验证
+        JournalWorkspace.jsx   # 选区、阅读、编辑
+        cloud.js               # 云端清单、媒体与冲突处理
+        storage.js             # 旧版数据、预览与区域缓存
+        map/                   # 异步地图与独立瓦片缓存
       <后续页面 id>/
         index.jsx
         ...
@@ -33,6 +42,9 @@ demo/
       audio/                   # 共用音频上下文与音效
       components/              # 错误边界等共用组件
       hooks/                   # 可复用的交互 hooks
+  fc/
+    album-video/               # 现有纪念册服务
+    travel-journal/            # 独立角色、依赖、存储与部署包
   public/
     content.json               # 现有纪念册内容，保留兼容路径
     assets/                    # 现有素材，保留兼容路径
@@ -47,7 +59,7 @@ docs/
 
 ## 密码与路由
 
-当前实际配置：`1020` → `game-album` → `#/game-album`。纪念册保留 `blocked: true`，因此解锁后仍显示「未营业」。这个开关属于单个页面，不会阻断以后其他密码对应的页面。
+入口 `1020` 对应 `game-album`，`10201020` 对应 `album-editor`，`0101` 对应 `travel-journal`。纪念册保留 `blocked: true`，因此解锁后仍显示「未营业」。旅行手帐已开放预览，地图、照片和记录存储封装在其页面模块内。
 
 URL 使用 hash 路由，适配 GitHub Pages 的仓库子路径和静态托管，无需新增路由依赖或配置服务端重写：
 
@@ -63,6 +75,8 @@ URL 使用 hash 路由，适配 GitHub Pages 的仓库子路径和静态托管�
 解锁信息只放在 React 内存中，不写入 URL、浏览器存储或历史 state。直接访问页面链接与刷新都先显示密码页。浏览器返回入口或切换其他页面时清除当前解锁状态，页面内部切换不清除。纪念册进入时沿用从第一款游戏开始的行为。
 
 ## 新增页面
+
+设计与动效开发先阅读 [UI 与动效设计参考](./ui-motion-reference.md)，确定页面主题、构图、材质与核心交互，再按以下方式接入。
 
 下面的 `new-idea` 和 `123456` 仅为接入示例，未注册为实际页面。
 
@@ -113,4 +127,4 @@ URL 使用 hash 路由，适配 GitHub Pages 的仓库子路径和静态托管�
 
 ## 访问边界
 
-这里的密码是静态页面的分流口令，不是保密鉴权；前端代码和静态素材可被查看。如果未来要保护私密内容，需要在服务端或托管层校验访问权限。
+这里的密码是静态页面的分流口令，不是保密鉴权；前端代码和静态素材可被查看。纪念册编辑室和旅行手帐的云端接口分别由独立的服务端身份校验保护。旅行手帐在登录后直接读写 OSS，未配置服务时提供本机预览。接入方式见[部署与数据边界](../demo/fc/travel-journal/README.md)。

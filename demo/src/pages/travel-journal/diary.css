@@ -1,0 +1,160 @@
+.travel-diary { min-width: 0; }
+.travel-diary-title { margin: 0 0 20px; }
+.travel-diary-title > span { display: block; color: #a98e70; font-size: 10px; letter-spacing: 3px; margin-bottom: 9px; }
+.travel-diary-title h2 { margin: 0; font: 600 28px/1.45 var(--travel-display); color: #705139; overflow-wrap: anywhere; }
+.travel-diary-navigation { display: flex; align-items: stretch; gap: 8px; min-width: 0; margin-bottom: 20px; padding-bottom: 7px; border-bottom: 1px solid #e2d4b9; }
+.travel-diary-tabs { position: relative; display: flex; flex: 1; min-width: 0; gap: 7px; overflow-x: auto; padding: 3px 2px 7px; scrollbar-width: thin; scrollbar-color: #d7bea3 transparent; }
+.travel-diary-tabs [role="tab"] { position: relative; flex: 0 0 auto; min-width: 84px; min-height: 64px; padding: 10px 12px 9px; color: #99866e; border: 1px solid #ddcfb6; border-radius: 9px 9px 3px 3px; background: #f7efde; text-align: left; transform: translateY(2px); transition: background .2s, border-color .2s, transform .2s, color .2s; }
+.travel-diary-tabs [role="tab"] > span { display: block; font: 600 18px/1.3 var(--travel-display); white-space: nowrap; }
+.travel-diary-tabs [role="tab"] > small { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 5px; font-size: 10px; }
+.travel-diary-tabs [role="tab"] i { font-size: 7px; font-style: normal; opacity: .6; }
+.travel-diary-tabs [role="tab"]:hover { background: #f5e5cc; color: #8c6346; }
+.travel-diary-tabs [role="tab"].is-active { color: #8d533d; border-color: #d39c7d; background: #f4ddc7; transform: translateY(-1px); box-shadow: inset 0 -3px #d99578; }
+.travel-diary-add-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 0 0 58px; min-height: 64px; color: #a07858; border: 1px dashed #c9b394; border-radius: 8px 8px 3px 3px; margin: 3px 0 7px; font-size: 10px; }
+.travel-diary-add-day:hover { background: #f4e7d2; }
+.travel-diary-day { outline-offset: 5px; animation: travel-day-reveal .25s ease-out both; }
+.travel-diary-date { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 22px; font-size: 11px; color: #9f896c; }
+.travel-diary-date time { color: #806a50; letter-spacing: .2px; }
+.travel-diary-date > span { white-space: nowrap; font-size: 10px; }
+.travel-diary-timeline { position: relative; list-style: none; padding: 0; margin: 0; }
+.travel-diary-timeline::before { content: ""; position: absolute; top: 12px; bottom: 24px; left: 47px; width: 1px; background: repeating-linear-gradient(to bottom, #c8b496 0 5px, transparent 5px 9px); }
+.travel-diary-timeline > li { position: relative; display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; padding-bottom: 24px; animation: travel-day-reveal .3s ease-out both; animation-delay: var(--entry-delay); }
+.travel-diary-time { position: relative; padding-top: 8px; color: #b57b5e; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.travel-diary-time > span { display: block; max-width: 31px; font-size: 10px; line-height: 1.5; color: #b5a18a; }
+.travel-diary-time > i { position: absolute; left: 43px; top: 12px; display: block; width: 9px; height: 9px; border: 2px solid #dfaa8b; border-radius: 50%; background: #fff8ea; box-shadow: 0 0 0 3px #fff8ea; }
+.travel-diary-moment { position: relative; min-width: 0; min-height: 63px; padding: 13px 13px 12px; border: 1px solid #e0ceb2; border-radius: 4px 11px 11px 11px; background: #fffbf1b3; box-shadow: 1px 3px 0 #ad96700a; }
+.travel-diary-edit-entry { position: absolute; top: -11px; right: -7px; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #e0ceb2; border-radius: 50%; background: #fff8ea; color: #a68a6a; z-index: 1; transition: color .18s, transform .18s; }
+.travel-diary-edit-entry:hover { color: #a35c42; transform: rotate(-8deg); }
+.travel-diary-note { font: 18px/1.9 var(--travel-display); color: #745c45; overflow-wrap: anywhere; }
+.travel-diary-note p { margin: 0; }
+.travel-diary-note p + p { margin-top: 8px; }
+.travel-diary-note + .travel-diary-photos { margin-top: 14px; }
+.travel-diary-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.travel-diary-photos.is-single { grid-template-columns: minmax(0, 1fr); }
+.travel-diary-photos button { position: relative; display: block; min-width: 0; padding: 3px 3px 7px; background: #fffef9; box-shadow: 1px 2px 5px #6c52321a; transition: transform .2s; }
+.travel-diary-photos button:nth-child(2n) { transform: rotate(1deg); }
+.travel-diary-photos button:hover { transform: translateY(-2px) rotate(-1deg); }
+.travel-diary-photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.travel-diary-photos.is-single img { aspect-ratio: 1.35; }
+.travel-diary-photos button > span { position: absolute; inset: 3px 3px 7px; display: grid; place-items: center; color: #fffaf0; background: #654b3699; font-size: 23px; }
+.travel-diary-add-moment { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 46px; padding: 10px 14px; color: #a16b4f; background: #f6ead7; border: 1px dashed #c9ac88; border-radius: 8px; font-size: 13px; transition: background .18s; }
+.travel-diary-add-moment:hover { background: #f0ddc2; }
+.travel-diary-add-moment > svg:last-child:not(:first-child) { color: #c0a080; }
+.travel-diary-unwritten { display: flex; align-items: center; gap: 9px; min-height: 36px; font-size: 12px; color: #ad9578; }
+.travel-diary-empty { padding: 23px 12px; text-align: center; color: #ad977a; }
+.travel-diary-empty > svg { margin: 0 auto 9px; }
+.travel-diary-empty p { font: 18px/1.8 var(--travel-display); margin: 0; }
+
+.travel-diary-editor { width: min(800px, calc(100vw - 32px)); }
+.travel-diary-editor .travel-editor-body { padding-top: 20px; }
+.travel-diary-editor .travel-location-confirmed { margin-bottom: 17px; }
+.travel-diary-editor .travel-diary-navigation { position: sticky; top: -23px; z-index: 3; margin: 4px -2px 16px; padding: 10px 2px 5px; background: #fff8ea; }
+.travel-editor-day-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 17px; }
+.travel-editor-day-heading > label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; margin: 0; font-size: 12px; }
+.travel-editor-day-heading > label > input { width: auto; min-height: 39px; margin: 0; padding: 6px 9px; font-size: 13px; }
+.travel-diary-delete-day { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; color: #aa8c72; font-size: 11px; white-space: nowrap; }
+.travel-diary-delete-day:hover { color: #ad624d; }
+.travel-editor-moments { display: flex; flex-direction: column; gap: 18px; padding: 0 0 18px; }
+.travel-moment-editor { position: relative; min-width: 0; margin: 0; padding: 13px 19px 19px; border: 1px solid #d7c3a2; border-radius: 4px 13px 13px 13px; background: #fffdf5; }
+.travel-moment-editor > legend { padding: 0 8px; color: #a58866; font: 17px var(--travel-display); }
+.travel-moment-editor-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
+.travel-moment-editor-heading > label { display: flex; align-items: center; gap: 8px; margin: 0; color: #a27456; }
+.travel-moment-editor-heading > label > input { width: 125px; margin: 0; padding: 6px 9px; color: #976447; background: #fbefde; border-color: #e1c7a6; font-size: 15px; }
+.travel-moment-editor-heading > .travel-icon-button { color: #b5a087; }
+.travel-moment-editor .travel-moment-description { margin-bottom: 14px; }
+.travel-moment-description textarea { margin-top: 6px; border-color: #e2d7c4; background: #fffefb; }
+.travel-moment-editor .travel-field-heading { font-size: 12px; }
+.travel-moment-editor .travel-editor-photo img { aspect-ratio: 1.2; }
+.travel-editor-photo-pending { display: grid; place-items: center; width: 100%; aspect-ratio: 1.2; background: #f5ecda; color: #c0aa88; }
+.travel-moment-add-photos { display: flex; justify-content: center; align-items: center; gap: 9px; width: 100%; min-height: 57px; border: 1px dashed #d4c0a0; border-radius: 6px; color: #af9270; background: #fbf5e8; font-size: 12px; }
+.travel-diary-first-day { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; min-height: 140px; border: 1px dashed #cdb491; border-radius: 8px; background: #faf0de; color: #a27f59; }
+.travel-diary-delete-confirm, .travel-diary-undo { display: flex; align-items: center; gap: 11px; padding: 11px 14px; margin-bottom: 17px; background: #f5e4d1; color: #a0694e; border: 1px solid #e0c0a4; border-radius: 7px; font-size: 12px; }
+.travel-diary-delete-confirm > span, .travel-diary-undo > span { flex: 1; }
+.travel-diary-delete-confirm button, .travel-diary-undo button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 0; min-height: 28px; color: #a06048; text-decoration: underline; text-underline-offset: 3px; }
+.travel-diary-undo { margin-top: 18px; margin-bottom: 0; background: #eff0df; border-color: #d6d9b6; color: #839064; }
+.travel-diary-undo button { color: #778253; }
+
+@keyframes travel-day-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 1100px) {
+  .travel-diary-title h2 { font-size: 25px; }
+  .travel-diary-timeline > li { grid-template-columns: 45px minmax(0, 1fr); gap: 9px; }
+  .travel-diary-timeline::before { left: 38px; }
+  .travel-diary-time > i { left: 34px; }
+  .travel-diary-moment { padding: 11px 10px; }
+}
+@media (max-width: 760px) {
+  .travel-journal-panel .travel-place-heading { min-height: auto; margin: 0 0 16px; }
+  .travel-diary-title { margin-bottom: 13px; }
+  .travel-diary-title h2 { font-size: 26px; }
+  .travel-diary-title > span { margin-bottom: 6px; }
+  .travel-journal-panel:not(.is-expanded) .travel-diary-title > span { display: none; }
+  .travel-journal-panel:not(.is-expanded) .travel-diary-title h2 { font-size: 20px; }
+  .travel-journal-panel.is-expanded .travel-diary { margin-top: 3px; }
+  .travel-diary-navigation { gap: 7px; }
+  .travel-diary-tabs [role="tab"] { min-height: 62px; min-width: 86px; }
+  .travel-diary-edit-entry { width: 44px; height: 44px; right: -5px; }
+  .travel-diary-timeline > li { grid-template-columns: 51px minmax(0, 1fr); gap: 12px; }
+  .travel-diary-timeline::before { left: 44px; }
+  .travel-diary-time > i { left: 40px; }
+  .travel-diary-photos img { aspect-ratio: 1.1; }
+  .travel-diary-note { font-size: 19px; }
+  .travel-diary-editor { width: calc(100vw - 20px); }
+  .travel-diary-editor .travel-diary-navigation { top: -19px; }
+  .travel-moment-editor { padding: 11px 12px 14px; }
+  .travel-moment-editor .travel-editor-photo > input { min-height: 36px; font-size: 16px; }
+  .travel-moment-editor-heading > label > input { min-height: 40px; font-size: 16px; }
+  .travel-editor-day-heading { align-items: flex-end; gap: 8px; }
+  .travel-editor-day-heading > label { display: block; font-size: 11px; }
+  .travel-editor-day-heading > label > input { width: 160px; min-height: 41px; margin-top: 5px; font-size: 16px; }
+  .travel-diary-delete-day { font-size: 10px; min-height: 44px; }
+  .travel-diary-delete-confirm { flex-wrap: wrap; }
+  .travel-diary-delete-confirm > span { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .travel-diary *, .travel-diary-editor * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* The top print belongs to its moment. The strip below shows the remaining frames. */
+.travel-day-print {
+  position: relative; display: block; width: 100%; padding: 7px 7px 0;
+  margin: 0 0 27px; background: #fffefa; box-shadow: 1px 3px 8px #61421e2b;
+  transform: rotate(-1.25deg); transition: transform .24s ease, box-shadow .24s ease;
+}
+.travel-day-print::before {
+  content: ""; position: absolute; top: -12px; left: 50%; width: 32%; height: 33px;
+  background: var(--travel-tape-image) center / 100% 100% no-repeat; transform: translateX(-50%) rotate(-3deg);
+}
+.travel-day-print:is(:hover,:focus-visible) { transform: rotate(0) translateY(-2px); box-shadow: 1px 6px 14px #61421e33; }
+.travel-day-print img { width: 100%; aspect-ratio: 1.66; display: block; object-fit: cover; }
+.travel-print-caption { display: flex; gap: 10px; align-items: center; padding: 9px 4px; color: #775940; }
+.travel-print-caption > span { font: 17px/1.25 var(--travel-display); flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.travel-print-caption time, .travel-print-caption small { font: 12px/1.25 ui-monospace, monospace; color: #905e48; }
+.travel-print-link { display: block; min-height: 34px; color: #91533e; font-size: 12px; }
+.travel-clip-mark { position: absolute; top: 10px; left: 10px; color: white; background: #463121c9; border-radius: 5px; font: 12px/1.2 ui-monospace, monospace; padding: 5px 7px; pointer-events: none; }
+.travel-file-help { display: block; font-size: 11px; color: #846e54; margin: -2px 0 12px; }
+.travel-photo-viewer-stage video { display: block; min-width: 0; width: calc(100% - 100px); max-height: calc(100dvh - 205px); background: #231e19; }
+.travel-photo-viewer > p { max-height: 100px; overflow: auto; overflow-wrap: anywhere; }
+.travel-photo-viewer > header > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .travel-photo-viewer-stage video { width: calc(100% - 76px); }
+  .travel-photo-viewer > header { font-size: 17px; padding: 15px 12px; }
+  .travel-print-link { min-height: 44px; }
+}
+.travel-cloud { width: min(450px, calc(100vw - 28px)); }
+.travel-cloud-content { padding: 20px 26px 26px; }
+.travel-cloud-content p { margin: 0 0 16px; color: #77614b; }
+.travel-cloud-content label { display: block; margin-bottom: 16px; }
+.travel-cloud-content :is(input, select) {
+  display: block; width: 100%; margin-top: 6px; border: 1px solid #cbb998;
+  border-radius: 7px; background: #fffdf7; padding: 11px; font-size: 16px; color: var(--travel-ink);
+}
+.travel-cloud-content hr { border: none; border-top: 1px dashed #c9ac88; margin: 20px 0; }
+.travel-cloud-content :is([role="alert"], [role="status"]) { margin: 16px 0 0; }
+.travel-lock { align-items: center; justify-content: center; padding: 24px 0; }
+.travel-lock .travel-cloud { background-image: var(--travel-paper-texture); overflow: auto; transform: rotate(-.35deg); }
+.travel-lock .travel-dialog-header > svg { color: #808b61; transform: rotate(7deg); }
+.travel-lock .travel-primary { width: 100%; }
+.travel-page .travel-sync-status { font-size: 12px; color: #77614b; }
+.travel-cloud-conflict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.travel-cloud-conflict button { text-decoration: underline; font-weight: 600; padding: 8px; }
+@media (max-width: 760px) { .travel-lock .travel-cloud { transform: none; } }
