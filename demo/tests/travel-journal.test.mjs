@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { IDBFactory } from 'fake-indexeddb';
+import { exampleRecords } from './travel-fixtures.mjs';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
-import { createTravelRepository, encodeBackup, decodeBackup } from '../src/pages/travel-journal/storage.js';
-import { cleanRecord, exampleRecords, groupMapRecords, mapStage, normalizeLongitude } from '../src/pages/travel-journal/records.js';
+import { prepareImport, encodeBackup, decodeBackup } from '../src/pages/travel-journal/storage.js';
+import { cleanRecord, groupMapRecords, mapStage, normalizeLongitude } from '../src/pages/travel-journal/records.js';
 import { createTravelMapStyle } from '../src/pages/travel-journal/map/style.js';
 import { CITY_MAP_ZOOM, MAX_MAP_ZOOM, REGION_MAP_ZOOM, clampMapZoom } from '../src/pages/travel-journal/map/config.js';
 import { normalizeSearchResults } from '../src/pages/travel-journal/geocoding.js';
@@ -32,36 +32,10 @@ test('the published journal includes the private login even without a repository
     // Vite removes the login branch when the entry defaults to local storage.
     if (!chunk.includes('travel-owner') || !chunk.includes('手帐管理密码')) continue;
     assert.ok(!chunk.includes('uu-memories-1.oss-'));
-    assert.ok(!chunk.includes('世界很大，慢慢走'), 'workspace should load after login');
+    assert.ok(!chunk.includes('选择旅行地点'), 'workspace should load after login');
     return;
   }
   assert.fail('生产构建缺少旅行手帐云端登录入口');
-});
-
-test('reopening the repository preserves edits and uploaded photo bytes', async () => {
-  const factory = new IDBFactory();
-  const first = createTravelRepository({ indexedDB: factory });
-  await first.initialize();
-  const initial = await first.list();
-  assert.equal(initial.length, 3);
-  const personal = newRecord();
-  await first.save(personal);
-  const edited = cleanRecord(initial[0]);
-  edited.days[0].entries[0].note = '编辑后仍然保留';
-  await first.save({ ...edited, isExample: false });
-  await first.close();
-  const second = createTravelRepository({ indexedDB: factory });
-  await second.initialize();
-  const records = await second.list();
-  assert.equal(records.length, 4);
-  const saved = records.find(record => record.id === personal.id);
-  assert.equal(saved.place, '鸭川');
-  assert.equal(await saved.photos[0].blob.text(), 'test-photo-content');
-  const changed = records.find(record => record.id === initial[0].id);
-  assert.equal(changed.days[0].entries[0].note, '编辑后仍然保留');
-  assert.deepEqual(changed.days, edited.days);
-  assert.equal(changed.note, edited.days.flatMap(day => day.entries.map(entry => entry.note)).join('\n\n'));
-  await second.close();
 });
 
 test('backup roundtrip retains photos and imports without replacing existing memories', async () => {
@@ -69,15 +43,10 @@ test('backup roundtrip retains photos and imports without replacing existing mem
   const decoded = decodeBackup(await encodeBackup([original]));
   assert.equal(decoded[0].title, original.title);
   assert.equal(await decoded[0].photos[0].blob.text(), 'test-photo-content');
-  const repository = createTravelRepository({ indexedDB: new IDBFactory() });
-  await repository.initialize();
-  await repository.save(original);
-  const imported = await repository.importRecords(decoded);
+  const imported = prepareImport(decoded);
   assert.notEqual(imported[0].id, original.id);
-  assert.equal((await repository.list()).length, 5);
-  await assert.rejects(() => repository.importRecords([original, { ...original, longitude: 999 }]));
-  assert.equal((await repository.list()).length, 5);
-  await repository.close();
+  assert.throws(() => prepareImport([original, { ...original, longitude: 999 }]));
+  assert.throws(() => prepareImport(Array(501).fill(original)));
 });
 
 test('invalid coordinates, dates and untrusted photo URLs are rejected', () => {
@@ -91,23 +60,15 @@ test('invalid coordinates, dates and untrusted photo URLs are rejected', () => {
   assert.equal(normalizeLongitude(-181), 179);
 });
 
-test('regional map style limits detail to country, province and city layers', async () => {
-  const base = JSON.parse(await readFile(new URL('../src/pages/travel-journal/map/liberty.json', import.meta.url), 'utf8'));
-  const themed = createTravelMapStyle(base);
+test('regional map renders local geometry and labels without an external tile or font service', () => {
+  const themed = createTravelMapStyle();
   assert.deepEqual(validateStyleMin(themed), []);
-  const supportedSources = new Set(['landcover', 'water', 'boundary', 'water_name', 'place']);
-  assert.ok(themed.layers.every(layer => layer.type === 'background' || supportedSources.has(layer['source-layer']) || ['travel-cities', 'travel-city-centers', 'travel-countries', 'travel-selection'].includes(layer.source)));
-  assert.ok(themed.layers.every(layer => ['background', 'fill', 'line', 'symbol', 'circle'].includes(layer.type)));
-  assert.ok(themed.layers.some(layer => layer.id === 'travel-coast-ink'));
-  assert.ok(themed.layers.some(layer => layer.id === 'label_city'));
-  assert.ok(themed.layers.some(layer => layer.id === 'label_state' && layer.maxzoom > MAX_MAP_ZOOM));
-  assert.equal(themed.sources.openmaptiles.maxzoom, MAX_MAP_ZOOM);
+  assert.ok(Object.values(themed.sources).every(source => source.type === 'geojson' && source.data.type === 'FeatureCollection'));
+  assert.ok(themed.layers.some(layer => layer.id === 'travel-country-labels'));
+  assert.ok(themed.layers.some(layer => layer.id === 'travel-local-ink'));
   assert.equal(themed.sprite, undefined);
   assert.equal(themed.glyphs, undefined, 'map labels must not wait for external font requests');
-  assert.equal(themed.layers.find(layer => layer.id === 'travel-local-land').source, 'travel-countries');
-  assert.ok(themed.layers.findIndex(layer => layer.id === 'travel-local-land') < themed.layers.findIndex(layer => layer.source === 'openmaptiles'));
-  assert.ok(themed.layers.every(layer => !layer.layout?.['icon-image']));
-  assert.ok(base.layers.some(layer => layer.id === 'natural_earth'), 'source style remains untouched');
+  assert.equal(themed.layers.find(layer => layer.id === 'travel-country-areas').source, 'travel-countries');
   assert.ok(themed.layers.some(layer => layer.id === 'travel-city-selected-outline'));
   assert.ok(themed.layers.some(layer => layer.id === 'travel-city-labels' && layer.minzoom === 3));
   assert.deepEqual([2, 5, 5.8, 6].map(mapStage), ['世界手帐', '区域足迹', '城市足迹', '城市足迹']);
@@ -141,11 +102,8 @@ test('city identity groups repeat trips while keeping neighboring cities distinc
 });
 
 test('city boundary and photos persist together and survive backup roundtrip', async () => {
-  const repository = createTravelRepository({ indexedDB: new IDBFactory() });
-  await repository.initialize();
   const original = { ...newRecord(), ...bundledCities[0] };
-  await repository.save(original);
-  const saved = (await repository.list()).find(record => record.id === original.id);
+  const saved = cleanRecord(original);
   assert.deepEqual(saved.region, original.region);
   const restored = decodeBackup(await encodeBackup([saved]))[0];
   assert.deepEqual(restored.region, original.region);
@@ -156,7 +114,6 @@ test('city boundary and photos persist together and survive backup roundtrip', a
     { id: 'bad', geometry: { type: 'Polygon', coordinates: [[[100, 13], [101, 13], [101, 14], [100, 14]]] } },
     { id: 'bad', geometry: { type: 'MultiPolygon', coordinates: [] } },
   ]) assert.throws(() => cleanRecord({ ...original, region }));
-  await repository.close();
 });
 
 test('search results accept countries, provinces and cities and reject finer places', () => {

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { WorldOutline } from './WorldOutline.jsx';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 // Let the diary and the local area selector open independently of MapLibre.
@@ -33,6 +34,7 @@ export const MapPanel = forwardRef(function MapPanel(props, ref) {
 
   if (MapView) return <MapView {...props} ref={map} />;
   return <div className="travel-map-frame">
+    <WorldOutline />
     {failed ? <div className="travel-map-status is-error" role="alert">
       地图暂时无法打开，可用区域菜单记录。
       <button onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>重试</button>

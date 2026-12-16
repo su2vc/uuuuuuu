@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { IDBFactory } from 'fake-indexeddb';
-import { cleanRecord, exampleRecords } from '../src/pages/travel-journal/records.js';
+import { exampleRecords } from './travel-fixtures.mjs';
+import { cleanRecord } from '../src/pages/travel-journal/records.js';
 import { cleanDiaryDays, createDiaryDay, createDiaryEntry, nextDiaryDate } from '../src/pages/travel-journal/diary.js';
-import { createTravelRepository, decodeBackup, encodeBackup } from '../src/pages/travel-journal/storage.js';
+import { prepareImport, decodeBackup, encodeBackup } from '../src/pages/travel-journal/storage.js';
 
 const legacy = () => ({ ...exampleRecords[0], id: 'legacy-trip', isExample: false, photos: [{ id: 'old-photo', caption: '旧照片', blob: new Blob(['photo-bytes'], { type: 'image/webp' }) }] });
 const photo = id => ({ id, caption: id, blob: new Blob([`bytes:${id}`], { type: 'image/webp' }) });
@@ -61,28 +61,18 @@ test('multiple days support more than twelve photos and twenty thousand characte
   assert.deepEqual(cleanRecord(clean), clean);
 });
 
-test('reopening preserves multiple days, edits, removals and photo byte ownership', async () => {
-  const factory = new IDBFactory();
-  const first = createTravelRepository({ indexedDB: factory });
-  await first.initialize();
-  await first.save(trip());
-  await first.close();
-  const second = createTravelRepository({ indexedDB: factory });
-  const stored = (await second.list()).find(record => record.id === 'bangkok-trip');
+test('backup preserves multiple days, edits, removals and photo byte ownership', async () => {
+  const [stored] = decodeBackup(await encodeBackup([trip()]));
   assert.equal(await stored.days[1].entries[0].photos[0].blob.text(), 'bytes:breakfast');
   stored.days[0].date = '2026-11-20';
   stored.days[1].entries[0].note = '早餐换成了街边小摊';
   stored.days[1].entries[0].photos.splice(1, 1);
   stored.days[1].entries.splice(1, 1);
-  await second.save(stored);
-  await second.close();
-  const third = createTravelRepository({ indexedDB: factory });
-  const edited = (await third.list()).find(record => record.id === 'bangkok-trip');
+  const [edited] = decodeBackup(await encodeBackup([stored]));
   assert.deepEqual(edited.days.map(day => day.date), ['2026-11-19', '2026-11-20']);
   assert.equal(edited.days[0].entries[0].note, '早餐换成了街边小摊');
   assert.deepEqual(edited.photos.map(item => item.id), ['breakfast', 'arrival']);
   assert.equal(edited.startDate, '2026-11-19');
-  await third.close();
 });
 
 test('version two backup stores each attachment at its moment and restores the full timeline', async () => {
@@ -96,14 +86,9 @@ test('version two backup stores each attachment at its moment and restores the f
   const restored = decodeBackup(text)[0];
   assert.deepEqual(restored.days.map(day => day.date), ['2026-11-18', '2026-11-19']);
   assert.equal(await restored.days[1].entries[0].photos[1].blob.text(), 'bytes:coffee');
-  const repository = createTravelRepository({ indexedDB: new IDBFactory() });
-  await repository.initialize();
-  await repository.save(original);
-  const [imported] = await repository.importRecords([restored]);
+  const [imported] = prepareImport([restored]);
   assert.notEqual(imported.id, original.id);
   assert.equal(imported.days[1].entries[0].id, 'morning');
-  assert.equal((await repository.list()).filter(record => record.place === '曼谷').length, 2);
-  await repository.close();
 });
 
 test('version one backups still import original photos and descriptions', () => {
@@ -116,41 +101,17 @@ test('version one backups still import original photos and descriptions', () => 
   assert.equal(restored.photos[0].blob.type, 'image/webp');
 });
 
-test('an existing pre-diary IndexedDB record opens and can be extended without losing uploaded bytes', async () => {
-  const factory = new IDBFactory();
-  await new Promise((resolve, reject) => {
-    const request = factory.open('legacy-diary-database', 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('records', { keyPath: 'id' });
-      request.result.createObjectStore('settings');
-    };
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction(['records', 'settings'], 'readwrite');
-      tx.objectStore('records').put(legacy());
-      tx.objectStore('settings').put(true, 'initialized');
-      tx.onerror = () => reject(tx.error);
-      tx.oncomplete = () => { db.close(); resolve(); };
-    };
-  });
-  const repository = createTravelRepository({ indexedDB: factory, databaseName: 'legacy-diary-database' });
-  await repository.initialize();
-  const [record] = await repository.list();
+test('a pre-diary backup can be extended without losing uploaded bytes', async () => {
+  const [record] = prepareImport([legacy()]);
   assert.equal(record.days[0].entries[0].note, legacy().note);
   assert.equal(await record.photos[0].blob.text(), 'photo-bytes');
   record.days.push({ id: 'new-day', date: '2026-09-24', entries: [{ id: 'later-entry', time: '17:10', note: '后来又想起了这一天', photos: [] }] });
-  await repository.save(record);
-  const saved = (await repository.list())[0];
+  const [saved] = decodeBackup(await encodeBackup([record]));
   assert.equal(saved.days.at(-1).entries[0].time, '17:10');
   assert.equal(await saved.days[0].entries[0].photos[0].blob.text(), 'photo-bytes');
-  await repository.close();
 });
 
 test('invalid times, dates, identities and malformed imports fail before replacing saved memories', async () => {
-  const repository = createTravelRepository({ indexedDB: new IDBFactory() });
-  await repository.initialize();
-  await repository.save(trip());
   const invalid = [
     [{ id: 'day', date: '2026-02-30', entries: [] }],
     [{ id: 'day', date: '2026-11-18', entries: [{ id: 'bad', time: '24:00', note: '', photos: [] }] }],
@@ -160,12 +121,9 @@ test('invalid times, dates, identities and malformed imports fail before replaci
     [{ id: 'day', date: '', entries: [{ id: 'entry', time: '', note: {}, photos: [] }] }],
     [{ id: 'day', date: '', entries: [{ id: 'entry', time: '', note: '', photos: Array.from({ length: 13 }, (_, index) => photo(`photo-${index}`)) }] }],
   ];
-  for (const days of invalid) await assert.rejects(() => repository.save({ ...trip(), days }));
-  assert.equal((await repository.list()).find(record => record.id === 'bangkok-trip').days[1].entries.length, 2);
-  await assert.rejects(() => repository.importRecords([trip(), { ...trip(), days: invalid[0] }]));
-  assert.equal((await repository.list()).length, 4);
+  for (const days of invalid) assert.throws(() => cleanRecord({ ...trip(), days }));
+  assert.throws(() => prepareImport([trip(), { ...trip(), days: invalid[0] }]));
   assert.throws(() => decodeBackup(JSON.stringify({ schemaVersion: 2, records: [{ ...trip(), days: [{ id: 'bad', entries: null }] }] })));
-  await repository.close();
 });
 
 test('empty days and an emptied diary remain editable and new dates cross month/year boundaries', () => {

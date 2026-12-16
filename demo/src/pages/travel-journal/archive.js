@@ -7,7 +7,7 @@ import { decodeBackup, encodeBackup } from './storage.js';
 // URLs, File metadata, or derived top-level photos/note are serialized.
 const magic = 'UUTRAVEL';
 export const MANIFEST_LIMIT = 32 * 1024 ** 2;
-const invalid = () => new Error('备份内容不完整或格式不正确，本机记录已保留。');
+const invalid = () => new Error('备份内容不完整或格式不正确，原有记录已保留。');
 
 export async function digest(blob) {
   const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());

@@ -131,9 +131,9 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
         {localError && <p className="travel-form-error" role="alert">{localError}</p>}
       </div>
       {error && <div className="travel-form-error travel-cloud-conflict" role="alert">{error}</div>}
-      <footer className="travel-editor-footer"><span role="status">{progress || (cloud ? '日记与影像将保存到私有云端' : '仅保存在此浏览器')}</span>
+      <footer className="travel-editor-footer"><span role="status">{progress || (cloud ? '日记与影像将保存到私有云端' : '临时预览，刷新或退出后清空')}</span>
         {conflict ? <button type="button" className="travel-primary" disabled={locked} onClick={() => onSave(day?.id || '', true)}>载入云端并另存副本</button>
-          : <button type="submit" className="travel-primary" disabled={locked}><Check size={20} weight="bold" />{processing ? '正在整理影像…' : busy ? '正在保存…' : '保存这趟日记'}</button>}</footer>
+          : <button type="submit" className="travel-primary" disabled={locked}><Check size={20} weight="bold" />{processing ? '正在整理影像…' : busy ? '正在保存…' : cloud ? '保存这趟日记' : '加入本次预览'}</button>}</footer>
     </form>
   </dialog>;
 }

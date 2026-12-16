@@ -14,6 +14,16 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1] / 'public/pages/travel-journal/boundaries'
 AGENT = 'TravelJournalBoundarySync/1.0'
 
+# geoBoundaries supplies French régions, while Natural Earth keys France by département.
+# https://fr.china-embassy.gov.cn/zgzfg/zgsg/lsqwc/qt/
+REGION_NAMES_ZH = {
+    'FR-IDF': '法兰西岛', 'FR-CVL': '中央—卢瓦尔河谷', 'FR-BFC': '勃艮第—弗朗什—孔泰',
+    'FR-NOR': '诺曼底', 'FR-HDF': '上法兰西', 'FR-GES': '大东部',
+    'FR-PDL': '卢瓦尔河地区', 'FR-BRE': '布列塔尼', 'FR-NAQ': '新阿基坦',
+    'FR-OCC': '奥克西塔尼', 'FR-ARA': '奥弗涅—罗讷—阿尔卑斯',
+    'FR-PAC': '普罗旺斯—阿尔卑斯—蓝色海岸', 'FR-20R': '科西嘉',
+}
+
 
 def download(url):
     for attempt in range(3):
@@ -195,6 +205,7 @@ def localize_regions(index, names):
         for key in ['name', 'name_en', 'name_alt']:
             if properties.get(key):
                 by_name[(properties.get('adm0_a3'), normalized(properties[key]))] = properties['name_zh']
+    by_code.update(REGION_NAMES_ZH)
     for path in (ROOT / 'countries').glob('*.json'):
         if path.stem == 'CHN':
             continue

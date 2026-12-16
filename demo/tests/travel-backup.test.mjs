@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { IDBFactory } from 'fake-indexeddb';
 import { run, authorize, storageOptions } from '../fc/travel-journal/index.mjs';
 import { createJournalClient } from '../src/pages/travel-journal/cloud.js';
-import { cleanRecord, exampleRecords } from '../src/pages/travel-journal/records.js';
+import { exampleRecords } from './travel-fixtures.mjs';
+import { cleanRecord } from '../src/pages/travel-journal/records.js';
 import { clipTime, preparePhoto } from '../src/pages/travel-journal/photos.js';
 import { exportFile, importFile, pack, unpack } from '../src/pages/travel-journal/archive.js';
-import { createTravelRepository, encodeBackup } from '../src/pages/travel-journal/storage.js';
+import { prepareImport, encodeBackup } from '../src/pages/travel-journal/storage.js';
 
 const picture = () => new Blob(['still'], { type: 'image/webp' });
 const clip = () => ({ id: 'boat', caption: '轮渡', duration: 65.7, poster: picture(), blob: new Blob(['movie'], { type: 'video/mp4' }) });
@@ -15,18 +15,13 @@ const trip = () => cleanRecord({ ...exampleRecords[0], id: 'trip', isExample: fa
   { id: 'd', date: '2026-01-02', entries: [{ id: 'e', time: '09:15', note: '风起', photos: [clip(), { id: 'img', blob: picture() }] }] },
 ] });
 
-test('mixed clips and stills keep order, poster, text and bytes through IndexedDB and binary restore', async () => {
-  const indexedDB = new IDBFactory();
-  const repo = createTravelRepository({ indexedDB });
+test('mixed clips and stills keep order, poster, text and bytes through binary restore', async () => {
   const original = trip();
   const { extension, file } = await exportFile([original]);
   assert.equal(extension, 'travel');
   await assert.rejects(encodeBackup([original]), /travel/);
-  const [copy] = await repo.importRecords(await importFile(file));
-  await repo.close();
-  const reopened = createTravelRepository({ indexedDB });
-  const [saved] = await reopened.list();
-  assert.notEqual(copy.id, original.id);
+  const [saved] = prepareImport(await importFile(file));
+  assert.notEqual(saved.id, original.id);
   assert.equal(saved.days[0].entries[0].time, '09:15');
   assert.equal(saved.note, '风起');
   assert.equal(saved.photos[0].caption, '轮渡');
@@ -34,7 +29,6 @@ test('mixed clips and stills keep order, poster, text and bytes through IndexedD
   assert.equal(await saved.photos[0].blob.text(), 'movie');
   assert.equal(await saved.photos[0].poster.text(), 'still');
   assert.equal(await saved.photos[1].blob.text(), 'still');
-  await reopened.close();
 });
 
 test('deduplicate binary attachments and reject damaged or incomplete archives', async () => {
@@ -242,15 +236,13 @@ test('only a valid manifest with all referenced attachments can become current',
   assert.deepEqual(await run(oss, { action: 'current' }), { revision: 0, hash: null });
 });
 
-test('untouched illustration shows timed entries, personal edits never receive sample text', async () => {
-  const repo = createTravelRepository({ indexedDB: new IDBFactory() });
-  await repo.initialize();
-  const [kyoto] = await repo.list();
-  assert.deepEqual(kyoto.days.map(day => day.entries.length), [2, 1]);
-  const record = cleanRecord({ ...exampleRecords[0], isExample: false });
-  await repo.save(record);
-  assert.deepEqual((await repo.list())[0], record);
-  await repo.close();
+test('a fresh cloud journal stays empty until an explicit import or save', async () => {
+  const service = simulatedService();
+  const client = service.connect();
+  assert.deepEqual(await client.list(), []);
+  assert.equal(service.storage.size, 0);
+  assert.equal(prepareImport([exampleRecords[0]])[0].isExample, false);
+  assert.deepEqual(await service.connect().list(), []);
 });
 
 test('a lost save that did not reach OSS is never reported as successful', async () => {

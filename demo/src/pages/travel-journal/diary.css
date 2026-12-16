@@ -154,7 +154,7 @@
 .travel-lock .travel-cloud { background-image: var(--travel-paper-texture); overflow: auto; transform: rotate(-.35deg); }
 .travel-lock .travel-dialog-header > svg { color: #808b61; transform: rotate(7deg); }
 .travel-lock .travel-primary { width: 100%; }
-.travel-page .travel-sync-status { font-size: 12px; color: #77614b; }
+.travel-page .travel-sync-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #76624c; }
 .travel-cloud-conflict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .travel-cloud-conflict button { text-decoration: underline; font-weight: 600; padding: 8px; }
 @media (max-width: 760px) { .travel-lock .travel-cloud { transform: none; } }

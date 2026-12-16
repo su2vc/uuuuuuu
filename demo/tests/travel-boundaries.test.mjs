@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { IDBFactory } from 'fake-indexeddb';
 import { createBoundaryService, areaFromFeature, findArea, matchRecordArea } from '../src/pages/travel-journal/boundaries.js';
 import { cleanRegion, regionBounds, regionContainsPoint, regionLevelLabel } from '../src/pages/travel-journal/regions.js';
-import { createTravelRepository } from '../src/pages/travel-journal/storage.js';
 
 const root = new URL('../public/pages/travel-journal/boundaries/', import.meta.url);
 const read = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
@@ -26,6 +24,16 @@ test('country catalog has unique complete chunks and Chinese province-city hiera
   assert.ok(cities.some(city => city.place === '西安市'));
   assert.ok(cities.every(city => city.region.parent === shaanxi.region.id && city.region.level === 'ADM2'));
   assert.equal(regionLevelLabel(china.find(area => area.place === '北京市').region), '直辖市');
+});
+
+test('French regions have Chinese labels, searchable original names and stable identities', async () => {
+  const regions = await countryAreas('FRA');
+  assert.equal(regions.length, 13);
+  assert.ok(regions.every(area => /\p{Script=Han}/u.test(area.place) && area.originalName));
+  const normandy = regions.find(area => area.originalName === 'Normandie');
+  assert.equal(normandy.place, '诺曼底');
+  assert.equal(regionLevelLabel(normandy.region), '大区');
+  assert.equal(matchRecordArea({ place: 'Normandie', region: { id: 'gb:FRA:ADM1:FR-NOR' } }, regions), normandy);
 });
 
 test('Thai selection includes all 77 provinces and the complete Chiang Mai province', async () => {
@@ -70,48 +78,33 @@ test('world point lookup distinguishes countries and handles islands across the 
   assert.ok(!regionContainsPoint(crossing, 0, 0));
 });
 
-test('country downloads are deduplicated, persisted, and usable on offline reopen', async () => {
-  const factory = new IDBFactory();
-  const first = createTravelRepository({ indexedDB: factory });
-  await first.initialize();
+test('boundary requests share one download and use the catalog revision as the HTTP cache key', async () => {
   const requests = [];
-  const fetcher = async url => {
-    const path = url.replace('https://preview.test/boundaries/', '');
-    requests.push(path);
-    return { ok: true, json: () => read(path) };
+  const fetcher = async (url, { signal, cache }) => {
+    requests.push({ url, signal, cache });
+    return { ok: true, json: () => read(url.split('?')[0]) };
   };
-  const service = createBoundaryService({ catalog, baseURL: 'https://preview.test/boundaries/', repository: first, fetcher });
-  await Promise.all([service.world(), service.country('THA'), service.country('THA')]);
-  assert.equal(requests.filter(path => path === 'countries/THA.json').length, 1);
-  await first.save({ id: 'saved-memory', place: '清迈府', title: '山里的风', country: '泰国', longitude: 98.98, latitude: 18.78, photos: [] });
+  const service = createBoundaryService({ catalog, baseURL: '', fetcher });
+  const [a, b] = await Promise.all([service.world(), service.world()]);
+  assert.equal(a, b);
+  assert.equal(await service.world(), a);
+  assert.equal((await service.country('THA')).length, 77);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].url, 'world.json?v=' + catalog.revision);
+  assert.equal(requests[1].url, 'countries/THA.json?v=' + catalog.revision);
+  assert.ok(requests.every(request => request.cache === 'force-cache'));
   service.dispose();
-  await first.close();
-  const second = createTravelRepository({ indexedDB: factory });
-  let offlineRequests = 0;
-  const offline = createBoundaryService({ catalog, baseURL: 'https://preview.test/boundaries/', repository: second, fetcher: async () => { offlineRequests++; throw new Error('offline'); } });
-  assert.equal((await offline.country('THA')).length, 77);
-  assert.ok((await offline.world()).length >= 230);
-  assert.ok((await second.list()).some(record => record.id === 'saved-memory'));
-  assert.equal(offlineRequests, 0, 'warm start must not wait for a network failure');
-  offline.dispose();
-  await second.close();
+  assert.ok(requests.every(request => request.signal.aborted));
 });
 
 test('updated dataset revision reloads boundaries and failed requests can retry', async () => {
-  const repository = createTravelRepository({ indexedDB: new IDBFactory() });
-  const requests = [];
-  let shouldFail = true;
-  const service = createBoundaryService({ catalog: { ...catalog, revision: 'test-new-revision' }, baseURL: '/', repository, fetcher: async url => {
-    const path = url.slice(1);
-    requests.push(path);
-    if (path === 'countries/THA.json' && shouldFail) return { ok: false };
-    return { ok: true, json: () => read(path) };
+  let requests = 0;
+  const service = createBoundaryService({ catalog: { ...catalog, revision: 'test-new-revision' }, baseURL: '/', fetcher: async url => {
+    assert.equal(url, '/countries/THA.json?v=test-new-revision');
+    return { ok: ++requests > 1, json: () => read('countries/THA.json') };
   } });
   await assert.rejects(() => service.country('THA'));
-  shouldFail = false;
   assert.equal((await service.country('THA')).length, 77);
-  assert.equal(requests.filter(path => path === 'countries/THA.json').length, 2);
-  assert.ok(await repository.getBoundaryCache('test-new-revision:countries/THA.json'));
+  assert.equal(requests, 2);
   service.dispose();
-  await repository.close();
 });

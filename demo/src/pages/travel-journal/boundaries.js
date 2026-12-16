@@ -4,7 +4,7 @@ export function areaFromFeature(feature, catalog) {
   const properties = feature.properties;
   const country = catalog.countries[properties.countryCode];
   return {
-    place: properties.name, country: country?.name || properties.countryCode,
+    place: properties.name, originalName: properties.english, country: country?.name || properties.countryCode,
     longitude: properties.center[0], latitude: properties.center[1],
     region: { id: properties.id, label: properties.name, level: properties.level, countryCode: properties.countryCode,
       ...(properties.previousId ? { previousId: properties.previousId } : {}),
@@ -24,47 +24,42 @@ export function matchRecordArea(record, areas) {
   ));
 }
 
-export function createBoundaryService({ baseURL, catalog, repository, fetcher = fetch }) {
+export function createBoundaryService({ baseURL, catalog, fetcher = fetch }) {
   const memory = new Map();
   const pending = new Map();
   const controller = new AbortController();
-  const fetchJSON = async path => {
-    const response = await fetcher(`${baseURL}${path}`, { signal: controller.signal });
-    if (!response.ok) throw new Error('区域数据加载失败，请重试。');
-    return response.json();
-  };
   const read = async path => {
-    const key = `${catalog.revision}:${path}`;
-    if (memory.has(key)) return memory.get(key);
-    if (pending.has(key)) return pending.get(key);
-    const request = (async () => {
-      const cached = await repository?.getBoundaryCache(key).catch(() => undefined);
-      if (cached) { memory.set(key, cached); return cached; }
-      const data = await fetchJSON(path);
-      memory.set(key, data);
-      // Rendering the world does not depend on the disk write completing.
-      repository?.cacheBoundaries(key, data).catch(() => {});
-      return data;
-    })().finally(() => pending.delete(key));
-    pending.set(key, request);
+    if (memory.has(path)) return memory.get(path);
+    if (pending.has(path)) return pending.get(path);
+    // The catalog digest changes with the boundary files. Only public geometry is cached.
+    const url = `${baseURL}${path}?v=${encodeURIComponent(catalog.revision)}`;
+    const request = fetcher(url, { signal: controller.signal, cache: 'force-cache' })
+      .then(response => {
+        if (!response.ok) throw new Error('区域数据加载失败，请重试。');
+        return response.json();
+      })
+      .then(data => {
+        const areas = data.features.map(feature => areaFromFeature(feature, catalog));
+        memory.set(path, areas);
+        return areas;
+      })
+      .finally(() => pending.delete(path));
+    pending.set(path, request);
     return request;
   };
   return {
     async world() {
-      const data = await read('world.json');
-      return data.features.map(feature => areaFromFeature(feature, catalog));
+      return read('world.json');
     },
     async country(code) {
       const entry = catalog.countries[code];
       if (!entry?.path) return [];
-      const data = await read(entry.path);
-      return data.features.map(feature => areaFromFeature(feature, catalog));
+      return read(entry.path);
     },
     async province(province) {
       const entry = catalog.countries.CHN.children?.[province.region.id];
       if (!entry) return [];
-      const data = await read(entry.path);
-      return data.features.map(feature => areaFromFeature(feature, catalog));
+      return read(entry.path);
     },
     dispose: () => controller.abort(),
   };

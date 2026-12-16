@@ -1,0 +1,26 @@
+.travel-world-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+.travel-world-art > div, .travel-world-art > div > div { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.travel-world-art :is(svg, img) { display: block; width: 100%; height: auto; overflow: visible; }
+.travel-world-art .atlas-leader { position: absolute; width: 1px; height: 1px; fill: none; stroke: #926446; stroke-width: 1.5; stroke-dasharray: 1 4; stroke-linecap: round; }
+@media (prefers-reduced-motion: no-preference) {
+  .travel-world-art .atlas-bob { animation: atlas-bob 4.6s ease-in-out var(--atlas-delay) infinite; transform-origin: 50% 80%; }
+  .travel-world-art .atlas-spray { animation: atlas-spray 6s ease-out var(--atlas-delay) infinite; transform-origin: 24px 22px; }
+  .travel-world-art .atlas-glint { animation: atlas-glint 3s ease-in-out var(--atlas-delay) infinite; transform-box: fill-box; transform-origin: center; }
+  .travel-world-art .atlas-sway { animation: atlas-sway 3.8s ease-in-out var(--atlas-delay) infinite; transform-box: fill-box; transform-origin: 40% 75%; }
+  .travel-world-art .atlas-tide { animation: atlas-tide 5s ease-in-out var(--atlas-delay) infinite; }
+}
+@keyframes atlas-bob { 50% { transform: translateY(-3px) rotate(-4deg); } }
+@keyframes atlas-spray {
+  0%, 62%, 100% { opacity: 0; transform: scale(.15); }
+  71%, 80% { opacity: 1; transform: scale(1); }
+  92% { opacity: 0; transform: scale(1.1) translateY(2px); }
+}
+@keyframes atlas-glint { 50% { opacity: .55; transform: scale(.68); } 65% { transform: scale(1.14); } }
+@keyframes atlas-sway { 50% { transform: rotate(8deg) skewX(-5deg); } }
+@keyframes atlas-tide { 50% { transform: translateX(3px); } }

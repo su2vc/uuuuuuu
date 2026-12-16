@@ -44,7 +44,7 @@ export function cityFeatureCollection(cities) {
     if (!city?.region) continue;
     unique.set(city.region.id, {
       type: 'Feature', id: city.region.id,
-      properties: { id: city.region.id, place: city.place, country: city.country },
+      properties: { id: city.region.id, place: city.place, country: city.country, countryCode: city.region.countryCode },
       geometry: city.region.geometry,
     });
   }
@@ -86,6 +86,7 @@ export function regionLevelLabel(region) {
   if (region?.level === 'ADM2') return '市级';
   if (region?.level === 'ADM1') {
     if (region.countryCode === 'THA') return '府级';
+    if (region.countryCode === 'FRA') return '大区';
     if (region.countryCode === 'CHN') {
       if (/市$/.test(region.label)) return '直辖市';
       if (/特别行政区$/.test(region.label)) return '特别行政区';

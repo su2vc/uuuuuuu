@@ -17,7 +17,8 @@ export function JournalGate({ endpoint, onOpen }) {
       const client = createJournalClient(endpoint, input.value);
       pending.current = client;
       input.value = '';
-      const rows = await client.list();
+      // Fetch the public workspace bundle and its world outline during authentication.
+      const [rows] = await Promise.all([client.list(), import('./JournalWorkspace.jsx')]);
       pending.current = null;
       onOpen({ client, rows });
     } catch (reason) {

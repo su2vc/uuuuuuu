@@ -32,10 +32,10 @@ demo/
         JournalGate.jsx        # 私人手帐身份验证
         JournalWorkspace.jsx   # 登录后加载的选区、阅读、编辑工作区
         JournalMenu.jsx        # 备份、锁定、当前影像用量
-        useJournalStorage.js   # 云端与本机预览的保存、导入导出和状态
+        useJournalStorage.js   # 云端与临时预览的保存、导入导出和状态
         cloud.js               # 云端清单、媒体与冲突处理
-        storage.js             # 旧版数据、预览与区域缓存
-        map/                   # 异步地图与独立瓦片缓存
+        storage.js             # 备份格式兼容与导入校验
+        map/                   # 首屏轮廓与异步交互地图
       <后续页面 id>/
         index.jsx
         ...
@@ -64,7 +64,7 @@ docs/
 
 ## 密码与路由
 
-入口 `1020` 对应 `game-album`，`10201020` 对应 `album-editor`，`0101` 对应 `travel-journal`。纪念册保留 `blocked: true`，因此解锁后仍显示「未营业」。旅行手帐正式站点使用云端登录，开发服务器默认使用本机预览。
+入口 `1020` 对应 `game-album`，`10201020` 对应 `album-editor`，`0101` 对应 `travel-journal`。纪念册保留 `blocked: true`，因此解锁后仍显示「未营业」。旅行手帐正式站点使用云端登录，开发服务器默认使用临时预览。
 
 URL 使用 hash 路由，适配 GitHub Pages 的仓库子路径和静态托管，无需新增路由依赖或配置服务端重写：
 
@@ -138,4 +138,4 @@ URL 使用 hash 路由，适配 GitHub Pages 的仓库子路径和静态托管�
 
 ## 访问边界
 
-入口密码用于静态页面分流，前端代码和静态素材可被查看。纪念册编辑室和旅行手帐的云端接口分别由独立的服务端身份校验保护。正式站点的旅行手帐在登录后直接读写私有 OSS，本地开发服务器默认提供本机预览。接入方式见[部署与数据边界](../demo/fc/travel-journal/README.md)。
+入口密码用于静态页面分流，前端代码和静态素材可被查看。纪念册编辑室和旅行手帐的云端接口分别由独立的服务端身份校验保护。正式站点的旅行手帐在登录后直接读写私有 OSS，本地开发服务器默认提供临时预览。接入方式见[部署与数据边界](../demo/fc/travel-journal/README.md)。

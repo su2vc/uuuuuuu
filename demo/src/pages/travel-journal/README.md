@@ -21,9 +21,9 @@
 
 日记和选区菜单先呈现，地图引擎单独异步加载。完整边界位于 `public/pages/travel-journal/boundaries/`，按国家及中国省份分包。精简目录与数据版本随旅行页面一起打包。首屏加载国家轮廓，进入某国才加载其一级区划，进入中国某省才加载城市。前端从本站加载这些文件。
 
-已访问的边界缓存到 IndexedDB 的 `settings` 存储中，使用数据版本摘要区分缓存。命中时直接读取，版本更新后按需重新加载。地图样式初始化后先绘制国家轮廓、区域与照片标记，等在线底图加载完成后切换到原来的地图细节。
+构建时从同一份 world.json 生成简化的墨卡托投影 SVG，按共享边界顶点分配底色。轮廓与交互地图共用颜色表，颜色仅用于区分邻国。缩放后逐级显示地名、淡化底色。登录时并行获取工作区与云端清单。首屏直接显示轮廓，等 MapLibre 实际绘制国家多边形后切换到可交互地图。地图不依赖外部瓦片和字体。图形加速不可用时仍显示轮廓，可通过区域菜单选择地点。
 
-OpenFreeMap 的底图目录和浏览过的矢量瓦片单独缓存到 IndexedDB 的 `uu-travel-map-cache`。按带版本的 URL 区分瓦片，最多保留 128 项，单项上限 512 KiB，先淘汰最早写入的项。目录和瓦片的有效期分别最长 1 小时和 30 天，过期后 7 天内优先返回旧数据并在后台刷新。缓存不可用时正常走网络。该缓存不保存日记、照片、地名搜索或云端签名链接。
+边界文件 URL 带有目录版本摘要，更新后使用新地址。浏览器通过 HTTP 缓存复用公开文件，页面内合并并发请求并复用解析结果。日记与媒体不进入这套缓存。
 
 源数据经自动任务批量同步、简化并分包，逐区域保留来源、许可与数据年份。同步命令如下。
 
@@ -34,7 +34,6 @@ python3 scripts/sync-travel-boundaries.py
 - 中国省市边界来自 DataV.GeoAtlas。[阿里云区划数据说明](https://help.aliyun.com/en/datav/datav-6-0/user-guide/choropleth-layer-of-v3-x)
 - 全球一级区划来自 geoBoundaries gbOpen，逐国家许可和数据年份记录在 `catalog.json`。[geoBoundaries](https://www.geoboundaries.org/api.html)
 - 国家轮廓与部分中文行政区名称来自 Natural Earth，使用 Public Domain 数据。[Natural Earth](https://www.naturalearthdata.com/)
-- 底图来自 OpenFreeMap、OpenMapTiles 与 OpenStreetMap，首次获取底图和未缓存的区域仍需网络。标签使用设备本地字体，具体字形取决于设备。[OpenFreeMap](https://openfreemap.org/quick_start/)
 
 以上功能无需 API Key。在线文字搜索使用 Nominatim，仅明确提交搜索时请求，串行执行、间隔至少 1.1 秒并缓存结果。区域悬停和点击直接使用本站区划数据。[Nominatim 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
 
@@ -44,7 +43,7 @@ python3 scripts/sync-travel-boundaries.py
 
 正式站点默认连接[旅行专用 FC](../../../fc/travel-journal/README.md)。输入入口数字，再用独立管理密码打开私人手帐。页面从 OSS 读取当前版本，点击保存后先上传新附件，云端确认写入后才显示「已存云端」。锁定或离开页面会结束本次会话。刷新并重新登录可看到其他设备最近的保存结果。
 
-本地开发服务器未配置 VITE_TRAVEL_API 时显示「仅本机」，该模式的记录存入当前站点、当前浏览器的 IndexedDB。云端模式仅将地图数据缓存在 IndexedDB，不读取本机预览日记。需要迁移时可以手动导出、导入备份。
+本地开发服务器未配置 `VITE_TRAVEL_API` 时显示「临时预览」。日记仅保留在当前页面内存中，刷新或退出即清空，需要保留时请先导出备份。旅行页面不使用 IndexedDB，也不会自动读取、迁移或删除旧版测试数据库。
 
 照片支持 JPG、PNG、WebP 和 AVIF，每张最多 25 MB，长边压缩到 1600 像素以内。视频支持浏览器可解码的 MP4，每段最多 100 MB，保留原文件字节。地图、日记和列表只展示静帧，进入查看器后才加载视频。切换影像或退出时释放视频资源。
 
@@ -58,6 +57,6 @@ python3 scripts/sync-travel-boundaries.py
 
 ## 素材与验证
 
-京都、大理和巴黎的初始记录为示例，带“示例旅程”标记。照片、纸纹和胶带由 ImageGen 生成。页面图片位于 `public/assets/travel/`。
+京都、大理和巴黎的示例记录仅供测试。照片、纸纹和胶带位于 `public/assets/travel/`。手帐封面和帆船由 ImageGen 生成，使用同目录下的透明 WebP，分别随空白手帐和交互地图按低优先级加载。
 
 运行 `npm run build` 和 `npm test`。回归检查覆盖完整区划数量、清迈府范围、中国省市下钻、跨日期变更线选区、边界缓存与版本更新、照片持久化、多天多节点排序、旧记录兼容、三版备份恢复、模拟 OSS 中断重试和文件校验和样式规范校验。浏览器交互及移动端视觉由用户打开本地预览确认。
