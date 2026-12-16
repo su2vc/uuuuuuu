@@ -24,7 +24,7 @@ export function GameNavigation({
   const nav = useRef(null),
     controller = useRef(null),
     tabs = useRef([]),
-    touch = useRef(null),
+    drag = useRef(null),
     dragged = useRef(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -67,6 +67,11 @@ export function GameNavigation({
     controller.current.select(index);
     if (focus) tabs.current[index]?.focus({preventScroll: true});
   };
+  function endDrag(e) {
+    if (drag.current?.id !== e.pointerId) return;
+    drag.current = null;
+    controller.current.settle();
+  }
   return <>
     <div className={`diagonal ${moving ? 'is-browsing' : ''}`} aria-hidden="true" style={{
       '--scroll-direction': motion.direction
@@ -77,38 +82,29 @@ export function GameNavigation({
     </div>
     <nav ref={nav} className={`game-nav ${moving ? 'is-browsing' : ''}`} aria-label="游戏时间线" style={{
       '--shadow-sway': moving ? Math.sin(motion.position * Math.PI) * 4 : 0
-    }} onTouchStart={e => {
+    }} onPointerDown={e => {
+      if (!e.isPrimary || e.button !== 0) return;
       controller.current.hold();
       dragged.current = false;
-      touch.current = {
-        x: e.touches[0].clientX,
-        y: e.touches[0].clientY
-      };
-    }} onTouchMove={e => {
-      if (!touch.current) return;
-      const point = e.touches[0],
-        previous = touch.current;
-      const delta = window.innerWidth <= 800 ? previous.x - point.clientX : previous.y - point.clientY;
+      drag.current = { id: e.pointerId, pos: window.innerWidth <= 800 ? e.clientX : e.clientY };
+    }} onPointerMove={e => {
+      if (drag.current?.id !== e.pointerId) return;
+      const pos = window.innerWidth <= 800 ? e.clientX : e.clientY;
+      const delta = drag.current.pos - pos;
       if (!dragged.current && Math.abs(delta) < 5) return;
+      if (!dragged.current) e.currentTarget.setPointerCapture(e.pointerId);
       dragged.current = true;
-      touch.current = {
-        x: point.clientX,
-        y: point.clientY
-      };
+      drag.current.pos = pos;
       controller.current.move(delta, spacing(), true);
-    }} onTouchEnd={() => {
-      touch.current = null;
-      controller.current.settle();
-    }} onTouchCancel={() => {
-      touch.current = null;
-      controller.current.settle();
-    }} onClickCapture={e => {
-      if (dragged.current) {
-        e.preventDefault();
-        e.stopPropagation();
-        dragged.current = false;
-      }
-    }}>
+    }} onPointerUp={endDrag} onPointerCancel={endDrag}
+      onLostPointerCapture={e => { if (e.target === e.currentTarget) endDrag(e); }}
+      onPointerLeave={e => { if (!dragged.current) endDrag(e); }}
+      onClickCapture={e => {
+        if (dragged.current && e.detail) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}>
       <div className="timeline" />
       <div role="tablist" aria-label="游戏">
         {games.map((g, i) => {
@@ -133,12 +129,12 @@ export function GameNavigation({
             }
           }}>
             <span className="timeline-dot" /><span className="game-label"><span className="game-period">{formatPlayPeriod(g.playPeriod)}</span><strong><span className="game-name">{visitedIds.has(g.id) && <span className="visited-mark" aria-hidden="true" />}{g.title}</span></strong></span>
-            <span className={`character-outer character-${g.id}`}>
+            {distance < 2 && <span className={`character-outer character-${g.id}`}>
               <span className="character-silhouette" aria-hidden="true" style={{
                 maskImage: `url("${asset(g.character)}")`
               }} />
               <span className="character-outline"><span className="character-inner"><img crossOrigin={imageCrossOrigin(g.character)} src={asset(g.character)} alt="" draggable="false" decoding="async" /></span></span>
-            </span>
+            </span>}
           </button>;
         })}
       </div>

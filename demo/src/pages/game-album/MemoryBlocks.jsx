@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { usePhotoSwipe } from './usePhotoSwipe.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Play, Pause, ArrowsOut, ArrowLeft, ArrowRight, ArrowClockwise, X, Plus, Minus, FilmStrip, ImageSquare, NotePencil } from '@phosphor-icons/react';
 import { asset, imageCrossOrigin } from './assets.js';
 import { groupMemories } from './content.js';
@@ -80,8 +81,14 @@ export function PhotoMemory({
   const [index, setIndex] = useState(0);
   const items = memory.images;
   const move = delta => setIndex(i => photoIndex(i, delta, items.length));
-  const touch = useRef(null);
+  const swipe = usePhotoSwipe(items.length, move);
   const deck = useRef(null);
+  useLayoutEffect(() => {
+    // The previous card may have been hidden until React committed the new stack.
+    if (deck.current.contains(document.activeElement)) {
+      deck.current.children[index].focus({ preventScroll: true });
+    }
+  }, [index]);
   useEffect(() => {
     if (items.length < 2) return;
     const element = deck.current;
@@ -90,21 +97,23 @@ export function PhotoMemory({
     return () => element.removeEventListener('wheel', wheel);
   }, [items.length]);
   return <article className={`photo-memory photo-${memory.presentation || 'stack'}`}>
-    <div className="block-meta"><span><ImageSquare size={14} />PHOTOS</span><span>{String(index + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}</span></div>
-    <div ref={deck} className="photo-deck" onTouchStart={e => touch.current = e.touches[0].clientX} onTouchEnd={e => {
-      if (touch.current !== null) {
-        const d = touch.current - e.changedTouches[0].clientX;
-        if (Math.abs(d) > 40) move(d > 0 ? 1 : -1);
-        touch.current = null;
-      }
-    }}>
+    <div className="block-meta"><span><ImageSquare size={14} />PHOTOS</span><span aria-live="polite" aria-atomic="true">{String(index + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}</span></div>
+    <div ref={deck} className="photo-deck">
       {items.map((item, i) => {
         const depth = (i - index + items.length) % items.length;
-        return <button key={item.src + i} className={`photo-print ${depth === 0 ? 'front' : ''} ${item.caption ? '' : 'without-caption'}`} style={{
+        return <button {...swipe} key={item.src + i} className={`photo-print ${depth === 0 ? 'front' : ''} ${item.caption ? '' : 'without-caption'}`} style={{
           '--depth': Math.min(depth, 2),
           zIndex: items.length - depth,
           visibility: depth > 2 ? 'hidden' : undefined
-        }} tabIndex={depth === 0 ? 0 : -1} aria-hidden={depth !== 0} onClick={() => onExpand(items, i)} aria-label={item.caption ? `放大照片：${item.caption}` : `放大照片 ${i + 1}`}><img crossOrigin={imageCrossOrigin(item.src)} src={asset(item.src)} alt={item.caption} loading="lazy" />{item.caption && <span>{item.caption}</span>}</button>;
+        }} onKeyDown={e => {
+          if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || items.length < 2) return;
+          e.preventDefault();
+          move(e.key === 'ArrowRight' ? 1 : -1);
+        }} tabIndex={depth === 0 ? 0 : -1} aria-hidden={depth !== 0} onClick={() => depth === 0 && onExpand(items, i)} aria-label={item.caption ? `放大照片：${item.caption}` : `放大照片 ${i + 1}`}>
+          {(depth <= 2 || depth === items.length - 1) && <img draggable="false" crossOrigin={imageCrossOrigin(item.src)}
+            src={asset(item.src)} alt={item.caption} fetchPriority={depth === 0 ? 'high' : 'low'} />}
+          {item.caption && <span>{item.caption}</span>}
+        </button>;
       })}
     </div>
     {(memory.title || items.length > 1) && <div className="photo-controls">{memory.title && <span>{memory.title}</span>}<div><button aria-label="上一张照片" onClick={() => move(-1)} disabled={items.length < 2}><ArrowLeft size={19} /></button><button aria-label="下一张照片" onClick={() => move(1)} disabled={items.length < 2}><ArrowRight size={19} /></button></div></div>}
@@ -172,6 +181,7 @@ export function ImageViewer({
     if (dialog.current?.querySelector('button.viewer-photo') === document.activeElement) dialog.current.focus({ preventScroll: true });
     setView(previous => ({ index: photoIndex(previous.index, delta, images.length), flipped: false }));
   };
+  const swipe = usePhotoSwipe(images.length, move);
   const Photo = item.note ? 'button' : 'div';
   return <dialog className="image-viewer" ref={dialog} aria-label="回忆照片" onCancel={e => {
     e.preventDefault();
@@ -188,19 +198,20 @@ export function ImageViewer({
       move(-1);
     }
   }}>
-    <button className="viewer-close" onClick={onClose} aria-label="关闭图片"><X size={26} /></button>
-    <Photo className={`viewer-photo ${flipped ? 'is-flipped' : ''}`} key={item.src} {...(item.note ? {
+
+    <Photo {...swipe} className={`viewer-photo ${flipped ? 'is-flipped' : ''}`} key={item.src} {...(item.note ? {
       type: 'button', 'aria-label': flipped ? '翻回照片正面' : '翻看照片背面留言', 'aria-pressed': flipped,
       onClick: () => setView(previous => ({ ...previous, flipped: !previous.flipped }))
     } : {})}>
       <span className="viewer-photo-inner">
         <span className="viewer-photo-front" inert={flipped} aria-hidden={flipped}>
-          <img crossOrigin={imageCrossOrigin(item.src)} src={asset(item.src)} alt={item.caption} />
+          <img draggable="false" crossOrigin={imageCrossOrigin(item.src)} src={asset(item.src)} alt={item.caption} />
         </span>
         {item.note && <span className="viewer-photo-back" inert={!flipped} aria-hidden={!flipped}><span className="viewer-note-label">写在背面</span><span className="viewer-note-text">{item.note}</span></span>}
       </span>
     </Photo>
-    <div className="viewer-caption">{item.caption && <p>{item.caption}</p>}
+    <div className="viewer-caption">
+      <button className="viewer-close" onClick={onClose} aria-label="关闭图片"><X size={21} /></button>{item.caption && <p>{item.caption}</p>}
       <div><button onClick={() => move(-1)} aria-label="上一张" disabled={images.length < 2}><ArrowLeft size={22} /></button><span>{index + 1} / {images.length}</span><button onClick={() => move(1)} aria-label="下一张" disabled={images.length < 2}><ArrowRight size={22} /></button></div>
     </div>
   </dialog>;

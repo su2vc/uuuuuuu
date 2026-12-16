@@ -12,7 +12,7 @@ export function Album({
   const games = content.games;
   const audio = useKeepsakeAudio();
   const initial = Math.max(0, games.findIndex(g => g.id === previewGame));
-  const [selected, setSelected] = useState(initial),
+  const [{ selected, direction }, setPage] = useState({ selected: initial, direction: 0 }),
     [viewer, setViewer] = useState(null),
     [indexOpen, setIndexOpen] = useState(false),
     [visitedIds, setVisitedIds] = useState(() => new Set([games[initial].id])),
@@ -28,8 +28,8 @@ export function Album({
     index = Math.max(0, Math.min(games.length - 1, index));
     if (index === selectedRef.current) return;
     if (panel.current) scrolls.current[selectedRef.current] = panel.current.scrollTop;
+    setPage({ selected: index, direction: Math.sign(index - selectedRef.current) });
     selectedRef.current = index;
-    setSelected(index);
     setVisitedIds(previous => new Set(previous).add(games[index].id));
     if (!previewGame) history.replaceState(null, '', pageHash('game-album', [games[index].id]));
   };
@@ -72,7 +72,7 @@ export function Album({
     <AvatarKeepsake avatars={content.avatars} message={content.avatarMessage} />
     <GameNavigation games={games} selected={selected} visitedIds={visitedIds} onSelect={choose} onOpenIndex={openIndex} indexButton={indexButton} navigationControl={navigation} />
     <section ref={panel} id="memories" className="memories" role="tabpanel" aria-labelledby={`tab-${game.id}`} tabIndex="-1">
-      <div key={game.id} className="memory-content">
+      <div key={game.id} className="memory-content" style={{ '--page-direction': direction }}>
         <header className="game-heading"><h1 id="current-game-title" tabIndex={-1} className={`wordmark wordmark-${game.id}`}>{game.title}</h1><p><span className="game-period">{formatPlayPeriod(game.playPeriod, { includeYear: true })}</span>{game.hours !== null && <><span>·</span><span title="截图所示周记录的累计时长">{game.hours} h</span></>}<span className="platform-label">{game.platform}</span></p></header>
         <MemoryBoard game={game} videosExpanded={expandedVideoIds.has(game.id)} onToggleVideos={toggleVideos} onExpand={(images, index) => setViewer({
           images,

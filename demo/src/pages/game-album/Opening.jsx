@@ -16,6 +16,7 @@ export function Opening({
   const mount = useRef(null),
     motion = useRef({
       hover: false,
+      overBox: false,
       x: 0,
       y: 0
     }),
@@ -75,8 +76,14 @@ export function Opening({
   return <section ref={openingScreen} tabIndex={-1} className={`opening opening-${phase}`} aria-label="纪念册开屏" onPointerMove={e => {
     motion.current.x = (e.clientX / innerWidth - .5) * 2;
     motion.current.y = (e.clientY / innerHeight - .5) * 2;
+    const over = mount.current.contains(e.target) && sceneRef.current?.hitBox(e.clientX, e.clientY);
+    if (motion.current.overBox !== over) {
+      motion.current.overBox = over;
+      mount.current.style.cursor = over ? 'pointer' : '';
+    }
   }} onPointerLeave={() => {
+    motion.current.overBox = false;
     motion.current.x = 0;
     motion.current.y = 0;
-  }}><h1 className="brand-u"><button className="opening-secret" aria-label="U，长按 2 秒后松开有惊喜" disabled={celebrating || phase !== 'idle'} {...squeeze.bindings}>U</button></h1><div className="opening-scene" ref={mount} role="img" aria-label="淡紫色立体纪念盒，内有回忆照片" onPointerEnter={() => motion.current.hover = true} onPointerLeave={() => motion.current.hover = false} />{fallback && <img className="opening-fallback" crossOrigin={imageCrossOrigin('assets/opening-reference.png')} src={asset('assets/opening-reference.png')} alt="淡紫色纪念盒" />}<button className="opening-enter" aria-label="打开纪念盒" onClick={open} disabled={phase !== 'idle' || celebrating} onFocus={() => motion.current.hover = true} onBlur={() => motion.current.hover = false} onPointerEnter={() => motion.current.hover = true} onPointerLeave={() => motion.current.hover = false}><ArrowRight size={27} weight="bold" aria-hidden="true" /></button>{raining && <ReleaseMagic key={rain} variant="rain" onComplete={endRain} />}{celebrating && <BirthdayCelebration title={birthdayTitle} onComplete={finishBirthday} />}</section>;
+  }}><h1 className="brand-u"><button className="opening-secret" aria-label="U，长按 2 秒后松开有惊喜" disabled={celebrating || phase !== 'idle'} {...squeeze.bindings}>U</button></h1><div className="opening-scene" ref={mount} role="img" aria-label="淡紫色立体纪念盒，内有回忆照片" onClick={e => { if (sceneRef.current?.hitBox(e.clientX, e.clientY)) open(); }} />{fallback && <img className="opening-fallback" onClick={open} crossOrigin={imageCrossOrigin('assets/opening-reference.png')} src={asset('assets/opening-reference.png')} alt="淡紫色纪念盒" />}<button className="opening-enter" aria-label="打开纪念盒" onClick={open} disabled={phase !== 'idle' || celebrating} onFocus={() => motion.current.hover = true} onBlur={() => motion.current.hover = false} onPointerEnter={() => motion.current.hover = true} onPointerLeave={() => motion.current.hover = false}><ArrowRight size={27} weight="bold" aria-hidden="true" /></button>{raining && <ReleaseMagic key={rain} variant="rain" onComplete={endRain} />}{celebrating && <BirthdayCelebration title={birthdayTitle} onComplete={finishBirthday} />}</section>;
 }

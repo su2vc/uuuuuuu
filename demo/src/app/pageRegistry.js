@@ -30,8 +30,7 @@ export const pages = createPageRegistry([
     id: 'game-album',
     title: '游戏纪念册',
     password: '1020',
-    // Preserve the current "未营业" state; this switch affects this page only.
-    blocked: true,
+    blocked: false,
     load: () => import('../pages/game-album/index.jsx'),
   },
   {

@@ -7,9 +7,9 @@ test('only the complete correct password grants entry',()=>{
  for(const value of ['', '102', '020', '0000', '10200', '1020 ', '0621'])assert.equal(entryDecision(value).granted,false);
  assert.equal(entryDecision('1020').granted,true);
 });
-test('existing password selects the album and preserves its blocked state', () => {
+test('existing password opens the album without a closed screen', () => {
  assert.deepEqual(entryDecision('1020'), { granted: true, pageId: 'game-album' });
- assert.equal(pages.find(page => page.id === 'game-album').blocked, true);
+ assert.equal(pages.find(page => page.id === 'game-album').blocked, false);
 });
 test('different passwords select different pages without loading either page', () => {
  let loads = 0;

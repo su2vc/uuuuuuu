@@ -8,7 +8,7 @@ test('warms first-screen pictures before navigation, deduplicates paths and excl
     avatars: [{ src: 'avatar.png' }],
     games: [
       { character: 'first.png', memories: [
-        { type: 'gallery', images: [{ src: 'photo.jpg' }, { src: 'photo.jpg' }] },
+        { type: 'gallery', images: [{ src: 'photo.jpg' }, { src: 'later.jpg' }] },
         { type: 'video', src: 'movie.mp4', poster: 'cover.jpg' },
         { type: 'featuredVideo', src: 'special.mp4' },
         { type: 'text', excerpt: '文字' },

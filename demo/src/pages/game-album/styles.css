@@ -1,6 +1,5 @@
 :where(.game-album-page) .album {
   height: 100svh;
-  min-height: 540px;
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -58,6 +57,7 @@
   width: 37%;
   z-index: 3;
   touch-action: none;
+  user-select: none;
 }
 
 :where(.game-album-page) .timeline {
@@ -74,7 +74,7 @@
   top: calc(48% + var(--offset)*29vh);
   left: 0;
   width: 100%;
-  height: 44vh;
+  height: 29vh;
   transform: translateY(-50%);
   transition: top .65s cubic-bezier(.2,.75,.2,1),opacity .5s;
   text-align: left;
@@ -326,7 +326,7 @@
 
 @media (max-width:800px) {
   :where(.game-album-page) .album {
-    min-height: 600px;
+    --timeline-height: clamp(116px, 30svh, 250px);
   }
   :where(.game-album-page) .avatars {
     top: 18px;
@@ -341,7 +341,7 @@
   }
   :where(.game-album-page) .game-nav {
     top: 60px;
-    height: 250px;
+    height: var(--timeline-height);
     width: 100%;
     bottom: auto;
   }
@@ -356,7 +356,7 @@
   :where(.game-album-page) .game-tab {
     top: 0;
     left: calc(50% + var(--offset)*32vw);
-    height: 250px;
+    height: var(--timeline-height);
     width: 32vw;
     transform: translateX(-50%);
     transition: left .65s,opacity .5s;
@@ -372,7 +372,7 @@
   }
   :where(.game-album-page) .game-label {
     left: 0;
-    top: 188px;
+    top: calc(var(--timeline-height) - 62px);
     transform: none;
     width: 100%;
     font-size: 12px;
@@ -397,7 +397,7 @@
     bottom: 10px;
   }
   :where(.game-album-page) .memories {
-    inset: 322px 0 0;
+    inset: calc(72px + var(--timeline-height)) 0 0;
     padding: 16px 22px 30px;
   }
   :where(.game-album-page) .game-heading {
@@ -447,7 +447,7 @@
 
 :where(.game-album-page) .memory-content {
   transform-origin: 50% 15%;
-  animation: sheet-arrive .65s cubic-bezier(.2,.7,.2,1) both;
+  animation: sheet-arrive .38s cubic-bezier(.2,.7,.2,1) both;
 }
 
 :where(.game-album-page) .player,:where(.game-album-page) .memory-video {
@@ -486,12 +486,21 @@
 @keyframes sheet-arrive {
   from {
     opacity: 0;
-    transform: perspective(1200px) translateY(16px) rotateX(2deg);
+    transform: perspective(1300px) translateY(calc(var(--page-direction) * 17px)) rotateX(calc(var(--page-direction) * -2deg));
   }
   to {
     opacity: 1;
-    transform: perspective(1200px) translateY(0) rotateX(0);
+    transform: none;
   }
+}
+
+@media (max-width:800px) {
+  :where(.game-album-page) .memory-content { animation-name: sheet-slide }
+}
+
+@keyframes sheet-slide {
+  from { opacity: 0; transform: translateX(calc(var(--page-direction) * 14px)) }
+  to { opacity: 1; transform: none }
 }
 
 @media (max-width:800px) {
@@ -573,23 +582,37 @@
   }
 }
 
-/* Steady characters: only the list moves; depth belongs to the silhouette. */
+/* Scale around each timeline stop so neighbouring stickers stay apart. */
+:where(.game-album-page) .game-tab:focus-visible {
+  outline: none;
+}
+:where(.game-album-page) .game-tab:focus-visible .game-name {
+  outline: 2px solid #695779;
+  outline-offset: 4px;
+}
+:where(.game-album-page) .game-nav.is-browsing .game-tab { cursor: grabbing }
+:where(.game-album-page) .game-tab .character-inner {
+  opacity: calc(.72 + var(--proximity)*.28);
+  transition: opacity .18s;
+}
+:where(.game-album-page) .game-tab:hover .character-inner { opacity: 1 }
+
 
 :where(.game-album-page) .game-nav .game-tab {
   top: 48%;
   left: 0;
   transform: translate3d(0,calc(-50% + var(--offset)*29vh),0);
   transition: none;
-  will-change: transform;
 }
 
 :where(.game-album-page) .game-nav .game-tab .character-outer {
-  left: 10vw;
+  left: 11.5vw;
   top: 50%;
-  width: 23vw;
-  height: 32vh;
-  transform: translateY(-46%);
-  scale: calc(1 + var(--proximity)*.14);
+  width: 22vw;
+  height: 31vh;
+  transform: translateY(-50%);
+  transform-origin: center top;
+  scale: calc(.58 + var(--proximity)*.48);
   transition: none;
   filter: none;
 }
@@ -696,10 +719,12 @@
   }
   :where(.game-album-page) .game-nav .game-tab .character-outer {
     left: 50%;
-    top: 10px;
-    width: 150px;
-    height: 170px;
+    top: 6px;
+    width: min(32vw, 150px);
+    height: calc(var(--timeline-height) - 78px);
+    scale: calc(.68 + var(--proximity)*.32);
     transform: translateX(-50%);
+    transform-origin: left center;
   }
   :where(.game-album-page) .game-nav .game-tab .timeline-dot {
     left: calc(50% - 5px - var(--proximity)*4px);
@@ -710,7 +735,7 @@
   :where(.game-album-page) .album .diagonal {
     display: block;
     z-index: -1;
-    top: 310px;
+    top: calc(60px + var(--timeline-height));
     left: 12%;
     width: 76%;
     height: 1px;
@@ -796,10 +821,10 @@
 
 @media (prefers-reduced-motion:reduce) {
   :where(.game-album-page) .game-nav .game-tab .character-outer {
-    scale: 1;
+    scale: .6;
   }
   :where(.game-album-page) .game-nav .game-tab.active .character-outer {
-    scale: 1.14;
+    scale: 1;
   }
 }
 

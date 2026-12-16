@@ -9,7 +9,7 @@ export function imagePreloadGroups(content) {
       first.character,
       ...content.avatars.map(avatar => avatar.src),
       ...first.memories.flatMap(memory => memory.type === 'gallery'
-        ? memory.images.map(image => image.src)
+        ? [memory.images[0]?.src]
         : memory.type === 'video' || memory.type === 'featuredVideo' ? [memory.poster] : []),
     ]),
     unique([

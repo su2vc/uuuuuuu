@@ -80,6 +80,8 @@ export function createOpeningScene(el, pointer, {
       mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), outline));
       return mesh;
     }
+    const ray = new THREE.Raycaster();
+    const point = new THREE.Vector2();
     // Separate hollow walls and hinge geometry allow a genuine articulated opening.
     slab(root, 3.35, .12, 2.15, 0, -.04, 0);
     slab(root, 3.35, 1.42, .09, 0, .67, 1.03);
@@ -117,6 +119,8 @@ export function createOpeningScene(el, pointer, {
       root.add(photo);
       photos.push(photo);
     });
+    const hitTargets = [];
+    root.traverse(object => { if (object.isMesh) hitTargets.push(object); });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({
       opacity: .11
     }));
@@ -136,6 +140,8 @@ export function createOpeningScene(el, pointer, {
     observer = new ResizeObserver(resize);
     observer.observe(el);
     resize();
+    let lidStart = 0;
+    let peek = 0;
     loop = createVisibleFrameLoop(({
       elapsed: now,
       delta
@@ -143,16 +149,20 @@ export function createOpeningScene(el, pointer, {
       const dt = Math.min(delta / 1000, .05);
       const t = state.start === null ? 0 : (now - state.start) / 1000;
       const opening = state.start !== null;
-      const target = opening ? -1.52 * ease(t / .9) : pointer.hover ? -.46 : -.25;
-      hinge.rotation.x = THREE.MathUtils.damp(hinge.rotation.x, target, opening ? 9 : 5, dt);
+      const hovering = !reduce.matches && (pointer.hover || pointer.overBox);
+      peek = THREE.MathUtils.damp(peek, hovering && !opening ? 1 : 0, 7, dt);
+      // Start at the actual hover angle so the lid never snaps shut on click.
+      hinge.rotation.x = opening
+        ? THREE.MathUtils.lerp(lidStart, -1.52, ease(t / .86))
+        : -.25 - .21 * peek;
       root.rotation.y = THREE.MathUtils.damp(root.rotation.y, reduce.matches ? 0 : pointer.x * .10, 4, dt);
       root.rotation.x = THREE.MathUtils.damp(root.rotation.x, reduce.matches ? 0 : pointer.y * .035, 4, dt);
       root.position.y = reduce.matches ? 0 : Math.sin(now * .0013) * .045;
       photos.forEach((p, i) => {
         const lift = opening ? ease((t - .35 - i * .10) / .85) : 0;
         const fly = opening ? ease((t - 1.15) / .85) : 0;
-        p.position.y = 1.05 + lift * (1.35 + i * .13) + fly * .45;
-        p.position.x = (i - 1) * (.8 + lift * .4);
+        p.position.y = 1.05 + peek * (.12 + i * .025) + lift * (1.35 + i * .13) + fly * .45;
+        p.position.x = (i - 1) * (.8 + peek * .06 + lift * .4);
         p.position.z = -.28 + i * .3 + fly * (4 + i);
         p.rotation.z = (i - 1) * (-.16 - lift * .12);
         p.scale.setScalar(1 + fly * 1.7);
@@ -171,8 +181,16 @@ export function createOpeningScene(el, pointer, {
       renderer.render(scene, camera);
     });
     return {
+      hitBox(x, y) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        point.set(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height);
+        ray.setFromCamera(point, camera);
+        return ray.intersectObjects(hitTargets, false).length > 0;
+      },
       open() {
-        if (state.start === null) state.start = loop.elapsed;
+        if (state.start !== null) return;
+        lidStart = hinge.rotation.x;
+        state.start = loop.elapsed;
       },
       dispose
     };

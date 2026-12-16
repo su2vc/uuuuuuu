@@ -132,11 +132,11 @@
 
 :where(.game-album-page) .photo-deck {
   position: relative;
-  aspect-ratio: 1.26;
+  aspect-ratio: 1.46;
   /* Leave room for the rear cards' upward offset and rotation above the deck. */
   margin: calc(14px + 1.75%) 10px 14px;
   perspective: 1000px;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 :where(.game-album-page) .photo-print {
@@ -146,19 +146,28 @@
   flex-direction: column;
   padding: 9px 9px 0;
   background: #fffdf8;
-  border: 1px solid #bcb4c7;
-  box-shadow: 3px 4px 0 #50426112;
+  border: 1px solid #5d526c30;
+  box-shadow: 0 2px 4px #40364b0c, 0 5px 14px #40364b0b;
   transform: translate(calc(var(--depth)*7px),calc(var(--depth)*-3px)) rotate(calc(var(--depth)*1.5deg - 1deg));
-  transition: transform .55s cubic-bezier(.2,.7,.2,1),opacity .3s;
+  transition: transform .32s cubic-bezier(.2,.7,.2,1), box-shadow .25s;
+  user-select: none;
+  -webkit-touch-callout: none;
   pointer-events: none;
 }
 
 :where(.game-album-page) .photo-print.front {
   pointer-events: auto;
+  animation: print-arrive .32s cubic-bezier(.18,.72,.22,1);
+}
+
+@keyframes print-arrive {
+  from { translate: 6px -3px; rotate: 1deg; scale: .985 }
+  to { translate: 0 0; rotate: 0deg; scale: 1 }
 }
 
 :where(.game-album-page) .photo-print.front:hover {
-  transform: translateY(-7px) rotate(0deg);
+  transform: translateY(-4px) rotate(0deg);
+  box-shadow: 0 8px 22px #40364b18;
 }
 
 :where(.game-album-page) .photo-print img {
@@ -197,17 +206,22 @@
 :where(.game-album-page) .photo-controls button,:where(.game-album-page) .viewer-caption button {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
   border: 1px solid #c5bcd0;
   background: #faf9f6;
   color: #61536f;
-  transition: background .2s,translate .2s;
+  transition: background .2s,translate .2s,scale .16s;
 }
 
 :where(.game-album-page) .photo-controls button:hover {
   background: var(--paper);
   translate: 0 -2px;
+}
+
+:where(.game-album-page) :is(.photo-controls,.viewer-caption) button:enabled:active {
+  scale: .91;
+  background: var(--paper);
 }
 
 :where(.game-album-page) button:disabled {
@@ -246,7 +260,7 @@
 :where(.game-album-page) .note-fold {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows .45s ease,opacity .4s;
+  transition: grid-template-rows .35s cubic-bezier(.2,.7,.2,1),opacity .28s;
   opacity: 0;
 }
 
@@ -275,8 +289,9 @@
   width: 100%;
   border-top: 1px solid #7566852b;
   margin-top: 22px;
-  padding-top: 13px;
-  font-size: 11px;
+  min-height: 44px;
+  padding-top: 9px;
+  font-size: 12px;
   color: #62506e;
 }
 
@@ -400,11 +415,12 @@
   background: transparent;
   color: inherit;
   perspective: 1200px;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
 }
 
 :where(.game-album-page) button.viewer-photo {
   cursor: pointer;
-  touch-action: manipulation;
 }
 
 :where(.game-album-page) .viewer-photo-inner {
@@ -412,7 +428,7 @@
   position: relative;
   min-height: 160px;
   transform-style: preserve-3d;
-  transition: transform .45s ease;
+  transition: transform .52s cubic-bezier(.33,.03,.16,1);
 }
 
 :where(.game-album-page) .viewer-photo.is-flipped .viewer-photo-inner {
@@ -433,10 +449,11 @@
   width: 100%;
   max-height: 73svh;
   object-fit: contain;
-  animation: photo-in .3s ease;
+  animation: photo-in .26s ease;
 }
 
 :where(.game-album-page) .viewer-photo-back {
+  touch-action: pan-y pinch-zoom;
   position: absolute;
   inset: 0;
   display: flex;
@@ -466,27 +483,15 @@
   overflow-wrap: anywhere;
 }
 
-:where(.game-album-page) .viewer-close {
-  position: absolute;
-  top: 28px;
-  right: 28px;
-  z-index: 1;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  background: #faf9f6e8;
-  color: #45404c;
-  border: 1px solid #d6cddc;
-}
+:where(.game-album-page) .viewer-caption .viewer-close { border: none; background: transparent }
 
 :where(.game-album-page) .viewer-caption {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  margin-top: 16px;
-  gap: 18px;
+  margin-top: 10px;
+  gap: 8px;
 }
 
 :where(.game-album-page) .viewer-caption>div {
@@ -502,7 +507,7 @@
   font-size: 14px;
 }
 
-:where(.game-album-page) .viewer-caption .album button:disabled {
+:where(.game-album-page) .viewer-caption button:disabled {
   opacity: .3;
 }
 
@@ -594,7 +599,7 @@
 }
 
 :where(.game-album-page) .memory-board>.memory-slot {
-  animation: memory-in .6s both;
+  animation: memory-in .32s both;
 }
 
 :where(.game-album-page) .memory-board>.memory-slot:nth-child(2) {
@@ -749,7 +754,9 @@
 }
 
 :where(.game-album-page) .game-nav .game-label strong {
-  max-width: 115px;
+  max-width: 7.5em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 :where(.game-album-page) .game-nav .active .game-label {
@@ -783,9 +790,6 @@
   :where(.game-album-page) .note-lead {
     font-size: 12px;
   }
-  :where(.game-album-page) .game-nav .game-label strong {
-    max-width: 90px;
-  }
   :where(.game-album-page) .featured-memory {
     padding: 15px;
   }
@@ -796,12 +800,16 @@
 
 @media (max-width:800px) {
   :where(.game-album-page) .game-index-button {
-    left: auto;
-    right: 22px;
+    left: 78px;
+    right: auto;
     bottom: auto;
-    top: 74px;
-    padding: 6px 8px;
-    font-size: 10px;
+    top: 16px;
+    height: 44px;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 12px;
+    background: transparent;
+    border: none;
     z-index: 8;
   }
   :where(.game-album-page) .game-index-button span {
@@ -816,8 +824,6 @@
   }
   :where(.game-album-page) .memory-board {
     --memory-gap: 16px;
-    display: flex;
-    flex-direction: column;
     gap: 16px;
     padding-right: 6px;
   }
@@ -836,7 +842,7 @@
     margin: 0;
   }
   :where(.game-album-page) .photo-deck {
-    aspect-ratio: 1.35;
+    aspect-ratio: 1.5;
     max-width: 90%;
     margin-inline: auto;
   }
@@ -864,13 +870,11 @@
   :where(.game-album-page) .image-viewer {
     padding: 10px;
   }
+  :where(.game-album-page) .photo-controls button, :where(.game-album-page) .viewer-caption button { width: 44px; height: 44px }
   :where(.game-album-page) .viewer-caption p {
     font-size: 12px;
   }
-  :where(.game-album-page) .viewer-close {
-    top: 18px;
-    right: 18px;
-  }
+
   :where(.game-album-page) .viewer-caption>div {
     gap: 8px;
   }
