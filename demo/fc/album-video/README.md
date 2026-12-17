@@ -1,6 +1,6 @@
 # 纪念册编辑室
 
-在网站输入 10201020 打开登录页。入口数字只负责选页面。管理密码由香港区的 FC HTTP 触发器校验，每次访问接口都需要认证。登录后按游戏编辑资料、笔记、相片和视频。彩蛋内的生日标题与头像留言全册共用。可以直接预览尚未保存的改动。保存草稿只写入云端编辑记录，访客入口 1020 仍显示「未营业」。
+在网站输入 10201020 打开登录页。入口数字只负责选页面。管理密码由香港区的 FC HTTP 触发器校验，每次访问接口都需要认证。登录后按游戏编辑资料、笔记、相片和视频。彩蛋内的生日标题与头像留言全册共用。可以直接预览尚未保存的改动。完成迁移和部署后，点击「保存并更新」会更新 OSS 正式清单。访客刷新并重新进入 1020 即可看到新内容。仅上传文件或预览不会改变展示。
 
 ## 设置或更换管理密码
 
@@ -8,15 +8,19 @@
 
 改密码无需部署。不要改 JOURNAL_KEY，丢失此密钥会导致历史草稿无法解密。请在密码管理器内单独备份。不要把密码、授权头、签名链接或云密钥提交到仓库。
 
-## 部署与权限
+## 首次迁移与部署
 
-1. 在 demo 下运行 `npm run fc:album`。将 demo/dist/album-video-fc.zip 仅部署到 FC。包内含 Node.js 服务、OSS SDK 和初始素材清单。新增游戏或更新初始素材后重新打包。
-2. 香港区 FC 3.0 Web 函数 album-video 使用 Node.js 24 公共层，命令 `/opt/nodejs24/bin/node index.js`，端口 9000，超时 60 秒。使用专用 RAM 角色 UUAlbumVideoFC 和平台注入的临时凭证，基础权限见 ram-policy.json。函数环境变量 JOURNAL_KEY 为独立 32 字节随机密钥的 Base64 编码。
-3. 仅绑定带 Basic 认证的 HTTPS 触发器 album-api。函数信任触发器校验密码，只额外检查用户名，切勿配置匿名调用。只允许 POST。触发器处理跨域预检，来源 https://7uuuuuuu.cn，允许 Authorization 和 Content-Type。更换站点时同步更新 EDITOR_ORIGIN 和 OSS 跨域规则。
-4. uu-memories-1 保留防盗链，跨域 PUT 允许上述来源及 Content-Type，暴露 ETag。照片上传默认关闭。确需开启时，用 `node photo-policy.mjs` 生成附加权限供核对，仅允许列出现有游戏的 photos 目录、写入其中以 editor- 开头的新图片。绑定角色并确认权限后配置 PHOTO_UPLOAD=true。无需授予删除或匿名列目录权限。
-5. 生产构建使用 FC HTTPS 地址，可通过仓库变量 ALBUM_VIDEO_API 覆盖。本机默认仅试改。访客端默认读静态 content.json。将来开放时需另外发布审核后的内容或绑定独立只读发布接口 VITE_ALBUM_PUBLISHED_API。不要向访客暴露草稿接口或管理密码。
+以下命令在 `demo/` 下执行。迁移只处理已公开的文案和素材引用，不复制媒体，也不读取或发布旧草稿。
+
+1. 运行 `npm run fc:album`，再运行 `node fc/album-video/migrate.mjs --dry-run`。默认演练只在内存中读写。部署包 `dist/album-video-fc.zip` 含服务、SDK 和游戏目录白名单。日常改内容无需重新打包。
+2. 核对香港区 `uu-memories-1` 桶。保留防盗链，允许站点 `https://7uuuuuuu.cn` 跨域 GET 清单和媒体、PUT 上传文件，允许 Content-Type 并暴露 ETag。对照 [ram-policy.json](ram-policy.json) 给 `UUAlbumVideoFC` 增加清单目录的读写权限，保留已有媒体权限。无需删除或匿名列目录权限。
+3. 在已授权环境中运行 `node fc/album-video/migrate.mjs --apply`。使用具备上述清单读写权限的临时凭证，由环境变量 `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET`、`ALIBABA_CLOUD_SECURITY_TOKEN` 注入。脚本先比较线上静态清单与迁移源，允许补齐原来由组件提供的生日标题。只在没有正式版本时初始化。如果已有不同内容则退出。使用 `--verify` 仅回读校验，两种模式都检查网站来源的跨域读取和清单内容。首次核对完成后再开始编辑。
+4. 将 ZIP 部署到原香港区 FC 3.0 Web 函数 `album-video`。保持 Node.js 24 公共层、启动命令 `/opt/nodejs24/bin/node index.js`、端口 9000、超时 60 秒。保留带 Basic 认证的 HTTPS 触发器 `album-api`，仅接受 POST。触发器校验密码、处理跨域预检，允许站点来源及 Authorization 和 Content-Type。函数另行校验用户名。勿绑定匿名触发器。
+5. 发布前端。生产版使用原 FC 地址，可通过仓库变量 `ALBUM_VIDEO_API` 覆盖。开发服务器默认只读本地数据并试改。验证登录、编辑、保存、另一设备重新打开及恢复原值后再考虑撤掉随站备份。撤掉备份时还需处理构建检查、开发样本、目录白名单及访客读取失败时的重试。
+6. 新照片上传需额外授权。运行 `node fc/album-video/photo-policy.mjs` 核对附加权限，只允许列出现有游戏的 photos 目录、写入以 editor- 开头的新图片。绑定角色并确认权限后配置 `PHOTO_UPLOAD=true`。已有照片的排序和文案编辑不依赖此开关。
 
 ## 存储与恢复
 
-- 视频保留在 uu-video/games/游戏ID/，新文件名含 UUID。MP4 最大 1 GiB，每片 8 MiB，单片失败重试两次。相片位于 uu-album/games/游戏ID/photos/，新增支持最大 16 MiB 的 JPG、PNG、WebP。移除只影响清单，OSS 文件保留，可从素材库重新收录。媒体沿用桶的读取策略，草稿加密不等于原图或视频私密。
-- public/content.json 是初始版本。uu-album/editor/videos-v1.ndjson 为加密追加日志，每行一个 AES-256-GCM 记录，绑定追加位置，兼容旧版片单。每次只保存有改动的分区，按字节位置防止并发覆盖。恢复历史版本时用原 JOURNAL_KEY 按顺序读取至目标位置，再按最新 revision 重新保存所需分区，勿截断或重排原文件。
+- 访客分别读取 `uu-album/content/v1/revisions.log` 和对应的 `snapshots/<SHA-256>.json`。每次保存先写入并校验快照，再按原日志字节位置追加一条 65 字节记录。并发冲突时重新登录核对。访客端读取失败时可回退到 `public/content.json`，编辑室只允许基于正式版本保存。
+- 正式清单和历史版本沿用公开素材的读取策略。入口数字不保护隐私。删除条目不会清除旧快照或 OSS 媒体。需要恢复时，按历史快照核对并在编辑室重新保存目标内容，勿截断日志或覆盖历史对象。旧加密草稿 `uu-album/editor/videos-v1.ndjson` 和密钥单独保留。如需恢复旧草稿，先用旧版工具解密确认可公开的部分。
+- 视频保留在 `uu-video/games/游戏ID/`，新文件名含 UUID。MP4 最大 1 GiB，每片 8 MiB，单片失败重试两次。相片位于 `uu-album/games/游戏ID/photos/`，新增支持最大 16 MiB 的 JPG、PNG、WebP。

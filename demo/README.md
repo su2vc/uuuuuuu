@@ -6,7 +6,7 @@
 
 ## 游戏纪念册
 
-React + Vite 纯静态前端，11 款游戏，支持视频、照片组和文字回忆。每次进入默认第一款游戏，进入前的 URL hash 不影响初始选择。新增记录主要修改 `public/content.json`，保持 `schemaVersion: 4`。完整字段说明和可复制示例见 [CONTENT.md](./CONTENT.md)。
+React + Vite 纯静态前端，11 款游戏，支持视频、照片组和文字回忆。每次进入默认第一款游戏，进入前的 URL hash 不影响初始选择。完成首次迁移后由编辑室更新 OSS 正式清单，保留 `public/content.json` 作为过渡期备份，保持 `schemaVersion: 4`。完整字段说明和可复制示例见 [CONTENT.md](./CONTENT.md)。
 
 - `title` 为游戏名；`playPeriod` 为游玩覆盖周期（`start` / `end`，格式 `YYYY-MM-DD`，未知填 `null`）；`hours` 为已提供记录累计小时数，未知填 `null`。
 - 游戏自动按周期起点从早到晚排列；同起点保持 JSON 顺序，未知周期排在最后。目录与内容标题均展示起止周期，每次进入从排序后的第一款开始。

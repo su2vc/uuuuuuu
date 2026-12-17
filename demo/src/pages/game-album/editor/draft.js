@@ -1,10 +1,10 @@
-import { isClip, mergeCatalog } from '../videoCatalog.js';
+import { isClip, mergeCatalog } from '../catalogModel.mjs';
 
 export function draftFor(content, game) {
   const { title, englishTitle, hours, platform, playPeriod, memories } = game;
   return {
     info: { title, englishTitle: englishTitle || title, platform: platform || 'Steam', hours, playPeriod },
-    settings: { avatarMessage: content.avatarMessage ?? '', birthdayTitle: content.birthdayTitle ?? '生日快乐u' },
+    settings: { avatarMessage: content.avatarMessage ?? '', birthdayTitle: content.birthdayTitle ?? '' },
     notes: memories.filter(m => m.type === 'text').map(n => ({ ...n, body: n.paragraphs?.join('\n') || '' })),
     photos: memories.filter(m => m.type === 'gallery').flatMap(m => m.images),
     videos: memories.filter(isClip)

@@ -22,11 +22,11 @@ export function imagePreloadGroups(content) {
 
 // Finish the first screen before warming navigation and opening textures.
 // Keep the queue small so typing and the entry script do not compete with every image.
-export async function preloadImageGroups(groups, resolve, ImageClass = Image) {
+export async function preloadImageGroups(groups, resolve, ImageClass = Image, signal) {
   for (const [groupIndex, paths] of groups.entries()) {
     let next = 0;
     const worker = async () => {
-      while (next < paths.length) {
+      while (!signal?.aborted && next < paths.length) {
         const path = paths[next++];
         await new Promise(done => {
           const image = new ImageClass();

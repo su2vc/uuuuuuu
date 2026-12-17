@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FilmStrip, ArrowUp, ArrowDown, UploadSimple, Trash, SignOut, CloudArrowDown, Check } from '@phosphor-icons/react';
 import { asset } from '../assets.js';
-import { editorUser, loadVideoCatalog, videoApi, videoRequest } from '../videoCatalog.js';
+import { checkEdition, editorUser, loadVideoCatalog, videoApi, videoRequest } from '../videoCatalog.js';
 import { prepareContent } from '../content.js';
 import { Details } from './Fields.jsx';
 import { applyEdit, diffDraft, draftFor } from './draft.js';
@@ -141,7 +141,7 @@ function Desk({ initial, exit }) {
     setPercent(0);
     perform('上传中', async signal => {
       add(photos ? await uploadPhoto(file, gameId, call, signal) : await uploadClip(file, gameId, call, setPercent, signal));
-      setFeedback('文件已上传，记得保存草稿');
+      setFeedback('文件已上传，保存后访客可见');
     });
   }
   function browse() {
@@ -181,13 +181,13 @@ function Desk({ initial, exit }) {
   function save() {
     if (!checked()) return;
     perform('保存中', async signal => {
-      const next = await call({ action: 'save', game: gameId, revision, ...patch }, signal);
-      const saved = applyEdit(content, gameId, next);
+      const next = checkEdition(await call({ action: 'saveAlbum', game: gameId, revision, ...patch }, signal));
+      const saved = next.content;
       setRevision(next.revision);
       setContent(saved);
       setDraft(draftFor(saved, saved.games.find(g => g.id === gameId)));
       setLibrary(null);
-      setFeedback('草稿已保存 · 访客页未变更');
+      setFeedback('已保存，刷新纪念册即可查看');
     });
   }
   const available = library?.filter(f => !items.some(v => asset(v.src) === asset(f.src)));
@@ -245,9 +245,9 @@ function Desk({ initial, exit }) {
     </div>
     <footer className={s.status}>
       <span role="status">{busy === '上传中' && !photos ? '上传中 ' + percent + '%' : busy || feedback ||
-        (!videoApi ? '仅预览 · 改动不会保存' : dirty ? '有未保存的改动' : '云端草稿 · 仅自己可预览')}</span>
+        (!videoApi ? '仅预览 · 改动不会保存' : dirty ? '有未保存的改动' : '保存后访客可见')}</span>
       {busy === '上传中' ? <button onClick={() => task.current?.abort()}>取消上传</button> :
-        <button className={s.primary} disabled={!dirty || locked || !videoApi} onClick={save}><Check size={18}/>保存草稿</button>}
+        <button className={s.primary} disabled={!dirty || locked || !videoApi} onClick={save}><Check size={18}/>保存并更新</button>}
     </footer>
     {preview && <Suspense fallback={<p role="status">载入预览…</p>}>
       <Preview {...preview} game={gameId} close={() => setPreview(null)}/>

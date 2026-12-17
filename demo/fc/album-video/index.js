@@ -16,13 +16,13 @@ async function respond({ origin, authorization, method, data }, credentials) {
   let body;
   try { body = JSON.parse(data); } catch { return reply(400, { error: '请求格式错误' }); }
   if (!body?.action) return reply(400, { error: '缺少操作' });
-  const { bucket, region, run, ClientError } = await import('./catalog.mjs');
+  const { bucket, region, runAlbum, ClientError } = await import('./catalog.mjs');
   try {
     const OSS = require('ali-oss');
     const oss = new OSS({ bucket, region, secure: true, authorizationV4: true,
       accessKeyId: credentials.accessKeyId, accessKeySecret: credentials.accessKeySecret,
       stsToken: credentials.securityToken });
-    const result = await run(oss, require('./seed.json'), body);
+    const result = await runAlbum(oss, body, require('./games.json'));
     return reply(200, result);
   } catch (error) {
     if (error instanceof ClientError) return reply(error.status, { error: error.message });

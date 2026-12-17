@@ -38,11 +38,14 @@ export default function AlbumExperience({
       preventScroll: true
     });
   }, [entered, content]);
+  const loading = <div className="loading" role={error ? 'alert' : 'status'}>
+    {error ? <div><p>内容加载失败</p><p>{error.message}</p><button onClick={() => setAttempt(value => value + 1)}>重试</button></div> : '…'}
+  </div>;
+  // Start the birthday timer only after the published greeting has loaded.
+  if (birthday && !content) return loading;
   return <>
     <div className={`album-stage ${phase === 'opening' ? 'is-covered' : 'is-visible'}`} inert={!entered}>
-      {content ? <Album key={replays} content={content} /> : <div className="loading" role={error ? 'alert' : 'status'}>
-        {error ? <div><p>内容加载失败</p><p>{error.message}</p><button onClick={() => setAttempt(value => value + 1)}>重试</button></div> : '…'}
-      </div>}
+      {content ? <Album key={replays} content={content} /> : loading}
     </div>
     {!entered ? <Opening birthdayTitle={content?.birthdayTitle} celebrate={birthday && replays === 0} onComplete={() => setPhase('entered')} onReveal={() => setPhase('revealed')} /> : <button className="opening-replay" aria-label="回到箱子页" onClick={replay}><ArrowClockwise size={18} aria-hidden="true" /></button>}
     <KeepsakeSoundToggle entered={entered} />

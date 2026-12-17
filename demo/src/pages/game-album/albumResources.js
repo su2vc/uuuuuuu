@@ -3,31 +3,11 @@ import { prepareContent } from './content.js';
 import { loadVideoCatalog } from './videoCatalog.js';
 import { imagePreloadGroups, preloadImageGroups } from './imagePreloads.js';
 
-let contentRequest;
-let imageWarmup;
-
-// Opening and album share one in-flight request after the album is unlocked.
+// Each unlock reads a fresh revision. The opening and the album share this load.
 export async function loadAlbumContent({ signal } = {}) {
+  const { content } = await loadVideoCatalog(asset('content.json'), undefined, signal);
   signal?.throwIfAborted();
-  if (!contentRequest) {
-    contentRequest = loadVideoCatalog(asset('content.json')).then(({ content }) => prepareContent(content)).catch(error => {
-      contentRequest = undefined;
-      throw error;
-    });
-  }
-  const content = await contentRequest;
-  signal?.throwIfAborted();
-  return content;
-}
-
-export function warmAlbumImages() {
-  if (!imageWarmup) {
-    imageWarmup = loadAlbumContent()
-      .then(content => preloadImageGroups(imagePreloadGroups(content), asset))
-      .catch(error => {
-        imageWarmup = undefined;
-        throw error;
-      });
-  }
-  return imageWarmup;
+  const album = prepareContent(content);
+  preloadImageGroups(imagePreloadGroups(album), asset, Image, signal).catch(() => {});
+  return album;
 }

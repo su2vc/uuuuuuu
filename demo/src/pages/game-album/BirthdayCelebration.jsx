@@ -16,7 +16,7 @@ const confetti = Array.from({
   };
 });
 export function BirthdayCelebration({
-  title = '生日快乐u', onComplete
+  title, onComplete
 }) {
   const audio = useKeepsakeAudio();
   useEffect(() => {

@@ -1,3 +1,7 @@
+import { ClientError, commit, current, readSnapshot } from './versions.mjs';
+import { mergeCatalog, isClip } from '../../src/pages/game-album/catalogModel.mjs';
+import { groupMemories, validateContent } from '../../src/pages/game-album/content.js';
+export { ClientError };
 import { validateSections } from './sections.mjs';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 
@@ -13,9 +17,6 @@ const photoPrefix = game => 'uu-album/games/' + game + '/photos/';
 const imageTypes = new Map([['image/jpeg','jpg'], ['image/png','png'], ['image/webp','webp']]);
 const conflict = '清单已更新，请重新载入后再编辑';
 
-export class ClientError extends Error {
-  constructor(message, status = 400) { super(message); this.status = status; }
-}
 function check(condition, message = '请求参数不正确') {
   if (!condition) throw new ClientError(message);
 }
@@ -66,7 +67,7 @@ async function inventory(oss, game, photos = false) {
   let continuationToken;
   do {
     const page = await oss.listV2({ prefix: dir, continuationToken, 'max-keys': 500 });
-    for (const { name, size } of page.objects) {
+    for (const { name, size } of page.objects || []) {
       const file = name.slice(dir.length);
       if (size && name.startsWith(dir) && fileType.test(file)) {
         items.push({ src: url(name), name: file, size });
@@ -96,10 +97,8 @@ async function videosForSave(oss, original, game, videos, current) {
   });
 }
 
-async function save(oss, seed, body, journalKey) {
-  const { game, revision, videos, changes, settings } = body;
-  const current = await readJournal(oss, journalKey);
-  if (current.revision !== revision) throw new ClientError(conflict, 409);
+async function checkedEdit(oss, seed, body, current) {
+  const { game, videos, changes, settings } = body;
   const record = { game, at: new Date() };
   if (videos !== undefined) record.videos = await videosForSave(oss, seed[game].videos, game, videos, current);
   if (changes) {
@@ -118,6 +117,14 @@ async function save(oss, seed, body, journalKey) {
     record.settings = { avatarMessage: settings.avatarMessage.trim(), birthdayTitle: settings.birthdayTitle.trim() };
   }
   check(record.videos || record.settings || Object.keys(record.changes || {}).length);
+  return record;
+}
+
+async function save(oss, seed, body, journalKey) {
+  const { revision } = body;
+  const current = await readJournal(oss, journalKey);
+  if (current.revision !== revision) throw new ClientError(conflict, 409);
+  const record = await checkedEdit(oss, seed, body, current);
   // OSS accepts only an exact append position, even for two simultaneous saves.
   const line = seal(record, revision, journalKey);
   try {
@@ -185,4 +192,46 @@ export async function run(oss, seed, body, journalKey = Buffer.from(process.env.
   });
   await oss.completeMultipartUpload(key, uploadId, parts, { headers: { 'x-oss-forbid-overwrite': 'true' } });
   return { src: url(key) };
+}
+
+// Public edits start from the last committed snapshot. Never merge the old
+// private editor journal into a visitor response, even on first deployment.
+export async function runAlbum(oss, body, uploadGames) {
+  const { action, game } = body;
+  if (action === 'read' || action === 'save') {
+    throw new ClientError('编辑室版本已更新，请刷新页面后重新登录', 409);
+  }
+  if (action !== 'openAlbum' && action !== 'saveAlbum') {
+    check(uploadGames?.includes(game), '游戏不存在');
+    return run(oss, { [game]: {} }, body);
+  }
+  const head = await current(oss);
+  if (!head) throw new ClientError('纪念册尚未完成迁移', 503);
+  if (action === 'saveAlbum' && body.revision !== head.revision) throw new ClientError(conflict, 409);
+  const content = validateContent(await readSnapshot(oss, head.hash));
+  // Keep removed original photos and the featured clip recoverable from the library.
+  const needOriginal = action === 'openAlbum' || body.changes?.photos || body.videos;
+  const original = needOriginal && head.first !== head.hash
+    ? validateContent(await readSnapshot(oss, head.first)) : content;
+  if (action === 'openAlbum') {
+    return { ...head, content, original: original === content ? undefined : original, photoUpload: process.env.PHOTO_UPLOAD === 'true' };
+  }
+  const selected = content.games.find(g => g.id === game);
+  check(selected, '游戏不存在');
+  const latest = groupMemories(selected.memories);
+  const initial = groupMemories(original.games.find(g => g.id === game).memories);
+  const seed = { [game]: {
+    images: [...initial.photos, ...latest.photos].flatMap(m => m.images),
+    notes: latest.notes, videos: initial.videos
+  } };
+  const { changes, videos, settings } = await checkedEdit(oss, seed, body, {
+    games: { [game]: latest.videos }, sections: {}
+  });
+  const updated = validateContent(mergeCatalog(content, {
+    sections: changes ? { [game]: changes } : {},
+    games: videos ? { [game]: videos } : {},
+    settings,
+  }));
+  const next = await commit(oss, updated, head);
+  return { ...next, content: updated };
 }

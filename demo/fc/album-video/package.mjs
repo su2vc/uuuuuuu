@@ -1,10 +1,18 @@
 import { readFile } from 'node:fs/promises';
+import { build } from 'vite';
+import { fileURLToPath } from 'node:url';
 import { packageFunction } from '../package-function.mjs';
-import { groupMemories, validateContent } from '../../src/pages/game-album/content.js';
 
-const content = validateContent(JSON.parse(await readFile(new URL('../../public/content.json', import.meta.url), 'utf8')));
-const seed = Object.fromEntries(content.games.map(game => {
-  const { photos, notes, videos } = groupMemories(game.memories);
-  return [game.id, { images: photos.flatMap(p => p.images), notes, videos }];
-}));
-await packageFunction(import.meta.url, ['index.js', 'catalog.mjs', 'sections.mjs', 'package.json'], { seed });
+// Bundle the exact same validator and patch rules used by the browser.
+const { output } = await build({
+  configFile: false, publicDir: false,
+  build: {
+    ssr: fileURLToPath(new URL('catalog.mjs', import.meta.url)), write: false,
+    rollupOptions: { output: { format: 'es', inlineDynamicImports: true } },
+  },
+});
+// Upload signatures only need an allowlist of directories, not the album text.
+const { games } = JSON.parse(await readFile(new URL('../../public/content.json', import.meta.url)));
+await packageFunction(import.meta.url, ['index.js', 'package.json'], {
+  generated: { 'catalog.mjs': output[0].code, 'games.json': JSON.stringify(games.map(g => g.id)) },
+});

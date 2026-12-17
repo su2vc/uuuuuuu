@@ -15,7 +15,10 @@
     {
       "Effect": "Allow",
       "Action": ["oss:GetObject", "oss:PutObject"],
-      "Resource": ["acs:oss:*:*:uu-memories-1/uu-album/editor/videos-v1.ndjson"]
+      "Resource": [
+        "acs:oss:*:*:uu-memories-1/uu-album/content/v1/revisions.log",
+        "acs:oss:*:*:uu-memories-1/uu-album/content/v1/snapshots/*.json"
+      ]
     }
   ]
 }

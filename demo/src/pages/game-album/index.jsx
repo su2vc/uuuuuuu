@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import AlbumExperience from './AlbumExperience.jsx';
-import { warmAlbumImages } from './albumResources.js';
 import { shouldCelebrateBirthday } from './birthdayRules.js';
 import { useKeepsakeAudio } from '../../shared/audio/KeepsakeSound.jsx';
 // Preserve the established album cascade.
@@ -12,9 +11,6 @@ import './styles.css';
 
 export default function GameAlbumPage({ entry }) {
   const { stopEffects, setEntered } = useKeepsakeAudio();
-  useEffect(() => {
-    warmAlbumImages().catch(() => {});
-  }, []);
   useEffect(() => () => {
     stopEffects();
     setEntered(false);

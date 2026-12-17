@@ -28,6 +28,7 @@ const uniqueId = (value, path, seen) => {
 export function validateContent(content) {
   object(content, 'content');
   requireValue(content.schemaVersion === 4, 'schemaVersion', '当前支持版本 4，游戏周期字段为 playPeriod');
+  if (content.birthdayTitle !== undefined) text(content.birthdayTitle, 'birthdayTitle');
   if (content.demoMode !== undefined) requireValue(typeof content.demoMode === 'boolean', 'demoMode', '应为布尔值');
   if (content.avatarMessage !== undefined) requireValue(typeof content.avatarMessage === 'string', 'avatarMessage', '应为文字');
   array(content.avatars, 'avatars');
