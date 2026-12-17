@@ -1,5 +1,5 @@
 import { ClientError, commit, current, readSnapshot } from './versions.mjs';
-import { mergeCatalog, isClip } from '../../src/pages/game-album/catalogModel.mjs';
+import { mergeCatalog, isClip, newGameId, blankGame } from '../../src/pages/game-album/catalogModel.mjs';
 import { groupMemories, validateContent } from '../../src/pages/game-album/content.js';
 export { ClientError };
 import { validateSections } from './sections.mjs';
@@ -60,7 +60,7 @@ async function readJournal(oss, journalKey) {
   return { revision: content.length, games, sections, settings };
 }
 
-async function inventory(oss, game, photos = false) {
+async function inventory(oss, game, photos = false, logos = false) {
   const dir = photos ? photoPrefix(game) : prefix(game);
   const fileType = photos ? /^[^/\\]+\.(?:png|jpe?g|webp)$/i : /^[^/\\]+\.mp4$/i;
   const items = [];
@@ -69,6 +69,7 @@ async function inventory(oss, game, photos = false) {
     const page = await oss.listV2({ prefix: dir, continuationToken, 'max-keys': 500 });
     for (const { name, size } of page.objects || []) {
       const file = name.slice(dir.length);
+      if (photos && file.startsWith('editor-logo-') !== logos) continue;
       if (size && name.startsWith(dir) && fileType.test(file)) {
         items.push({ src: url(name), name: file, size });
       }
@@ -110,6 +111,13 @@ async function checkedEdit(oss, seed, body, current) {
       for (const item of await inventory(oss, game, true)) existing.add(item.src);
     }
     record.changes = validateSections(changes, seed[game], existing, check);
+    const character = changes.info?.character;
+    if (character !== undefined && character !== seed[game].character) {
+      check(process.env.PHOTO_UPLOAD === 'true', '图片上传暂未开通');
+      const logos = await inventory(oss, game, true, true);
+      check(logos.some(file => file.src === character), '角色图不存在或不属于当前游戏');
+      record.changes.info.character = character;
+    }
   }
   if (settings) {
     check(typeof settings.avatarMessage === 'string' && settings.avatarMessage.length <= 5000);
@@ -147,11 +155,11 @@ export async function run(oss, seed, body, journalKey = Buffer.from(process.env.
   const photoUpload = process.env.PHOTO_UPLOAD === 'true';
   if (action === 'read') return { ...await readJournal(oss, journalKey), photoUpload };
   check(Object.hasOwn(seed, game) && typeof game === 'string', '游戏不存在');
-  if (action === 'photos' || action === 'signPhoto') {
+  if (action === 'photos' || action === 'signPhoto' || action === 'signCharacter') {
     check(photoUpload, '图片上传暂未开通');
     if (action === 'photos') return { files: await inventory(oss, game, true) };
     check(Number.isSafeInteger(size) && size > 0 && size <= 16 * 1024 ** 2 && imageTypes.has(body.mime), '请选择 16 MB 以内的 JPG、PNG 或 WebP');
-    const key = photoPrefix(game) + 'editor-' + randomUUID() + '.' + imageTypes.get(body.mime);
+    const key = photoPrefix(game) + (action === 'signCharacter' ? 'editor-logo-' : 'editor-') + randomUUID() + '.' + imageTypes.get(body.mime);
     const signed = await oss.signatureUrlV4('PUT', 300, {
       headers: { 'content-type': body.mime, 'content-length': String(size) }
     }, key, ['content-length']);
@@ -202,7 +210,9 @@ export async function runAlbum(oss, body, uploadGames) {
     throw new ClientError('编辑室版本已更新，请刷新页面后重新登录', 409);
   }
   if (action !== 'openAlbum' && action !== 'saveAlbum') {
-    check(uploadGames?.includes(game), '游戏不存在');
+    // The authenticated editor may upload into a fresh UUID folder before
+    // publishing a draft. Never accept an arbitrary directory or path.
+    check(typeof game === 'string' && (uploadGames?.includes(game) || newGameId.test(game)), '游戏不存在');
     return run(oss, { [game]: {} }, body);
   }
   const head = await current(oss);
@@ -214,19 +224,30 @@ export async function runAlbum(oss, body, uploadGames) {
   const original = needOriginal && head.first !== head.hash
     ? validateContent(await readSnapshot(oss, head.first)) : content;
   if (action === 'openAlbum') {
-    return { ...head, content, original: original === content ? undefined : original, photoUpload: process.env.PHOTO_UPLOAD === 'true' };
+    return { ...head, content, createGame: true, original: original === content ? undefined : original, photoUpload: process.env.PHOTO_UPLOAD === 'true' };
+  }
+  if (body.createGame === true) {
+    check(typeof game === 'string' && newGameId.test(game), '游戏编号无效');
+    check(!content.games.some(g => g.id === game), '该游戏已创建');
+    check(body.changes?.info, '请填写游戏资料');
+    content.games.push(blankGame(game));
   }
   const selected = content.games.find(g => g.id === game);
   check(selected, '游戏不存在');
   const latest = groupMemories(selected.memories);
-  const initial = groupMemories(original.games.find(g => g.id === game).memories);
+  const initial = groupMemories(original.games.find(g => g.id === game)?.memories ?? []);
   const seed = { [game]: {
+    character: selected.character,
     images: [...initial.photos, ...latest.photos].flatMap(m => m.images),
     notes: latest.notes, videos: initial.videos
   } };
   const { changes, videos, settings } = await checkedEdit(oss, seed, body, {
     games: { [game]: latest.videos }, sections: {}
   });
+  if (changes?.info && (body.createGame || changes.info.title !== selected.title)) {
+    const name = changes.info.title.toLowerCase();
+    check(!content.games.some(g => g.id !== game && g.title.trim().toLowerCase() === name), '游戏名已存在');
+  }
   const updated = validateContent(mergeCatalog(content, {
     sections: changes ? { [game]: changes } : {},
     games: videos ? { [game]: videos } : {},

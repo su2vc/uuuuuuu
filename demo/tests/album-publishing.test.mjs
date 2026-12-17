@@ -154,3 +154,101 @@ test('上传只核对目录白名单，无需按分片读取纪念册', async ()
   await assert.rejects(runAlbum(oss, body, ['peak']), /游戏不存在/);
   assert.equal((await runAlbum(oss, body, ['split'])).files.length, split(source).videos.length);
 });
+
+test('新游戏在首次保存前直传相片、角色图和视频，发布后可重读、改名及恢复素材', async t => {
+  const { blankGame } = await import('../src/pages/game-album/catalogModel.mjs');
+  const { gamePatch, applyEdit } = await import('../src/pages/game-album/editor/draft.js');
+  const { uploadPhoto, uploadClip } = await import('../src/pages/game-album/editor/upload.js');
+  const env = process.env.PHOTO_UPLOAD;
+  t.after(() => { if (env === undefined) delete process.env.PHOTO_UPLOAD; else process.env.PHOTO_UPLOAD = env; });
+  process.env.PHOTO_UPLOAD = 'true';
+  const oss = storage();
+  await migrate(oss, source, true);
+  const call = body => runAlbum(oss, body, ['peak']);
+  const initial = await call({ action: 'openAlbum' });
+  assert.equal(initial.createGame && initial.photoUpload, true);
+  const game = blankGame('game-' + crypto.randomUUID());
+  const base = draftFor(initial.content, game);
+  const draft = structuredClone(base);
+  const signal = new AbortController().signal;
+  const files = new Map();
+  oss.listV2 = async ({ prefix }) => ({
+    objects: [...files].filter(([key]) => key.startsWith(prefix)).map(([name, size]) => ({ name, size }))
+  });
+  oss.signatureUrlV4 = async (method, ttl, { headers }, key) => {
+    assert.equal(method, 'PUT');
+    assert.ok(key.includes('/' + game.id + '/'));
+    return 'https://example.com/' + key + '?size=' + headers['content-length'];
+  };
+  oss.initMultipartUpload = async () => ({ uploadId: 'sample' });
+  oss.completeMultipartUpload = async key => assert.ok(files.has(key));
+  const send = async (signed, options) => {
+    assert.equal(options.method, 'PUT');
+    assert.equal(options.credentials, 'omit');
+    const url = new URL(signed);
+    assert.equal(options.body.size, Number(url.searchParams.get('size')));
+    files.set(decodeURIComponent(url.pathname.slice(1)), options.body.size);
+    return new Response(null, { headers: { ETag: '"'+ 'a'.repeat(32) + '"' } });
+  };
+  const prev = globalThis.createImageBitmap;
+  t.after(() => { globalThis.createImageBitmap = prev; });
+  globalThis.createImageBitmap = async () => ({ close() {} });
+  const photo = new File(['sample'], '照片.png', { type: 'image/png' });
+  const logo = await uploadPhoto(photo, game.id, call, signal, send, 'signCharacter');
+  draft.photos.push(await uploadPhoto(photo, game.id, call, signal, send));
+  draft.videos.push(await uploadClip(new File(['0000ftypvideo'], '旅途.mp4'), game.id, call, () => {}, signal, send));
+  Object.assign(draft.info, { title: '新旅程', hours: 1.5, playPeriod: { start: '2026-01-01', end: '2026-01-12' }, character: logo.src });
+  const patch = gamePatch(base, draft, true);
+  const publish = (revision, patch) => call({ action: 'saveAlbum', revision, game: game.id, ...patch });
+  const preview = applyEdit({ ...source, games: [...source.games, game] }, game.id, patch);
+  assert.equal(preview.games.at(-1).character, logo.src);
+  assert.equal((await readPublished(undefined, oss.send)).games.length, source.games.length);
+  await publish(65, patch);
+  const after = (await call({ action: 'openAlbum' })).content;
+  assert.deepEqual(await readPublished(undefined, oss.send), after);
+  assert.deepEqual(after.games.slice(0, -1), source.games);
+  const saved = draftFor(after, after.games.at(-1));
+  assert.deepEqual(saved.info, { ...draft.info, englishTitle: '新旅程' });
+  assert.equal(saved.photos[0].src, draft.photos[0].src);
+  assert.equal(saved.videos[0].src, draft.videos[0].src);
+  const library = await call({ action: 'photos', game: game.id });
+  assert.deepEqual(library.files.map(f => f.src), [draft.photos[0].src]);
+  await assert.rejects(publish(130, patch), /已创建/);
+  await assert.rejects(publish(130, { changes: { info: { ...saved.info, character: 'https://example.org/a.png' } } }), /角色图/);
+  await publish(130, { changes: { info: { ...saved.info, title: '新旅程 2' }, photos: [] }, videos: [] });
+  const final = await publish(195, { changes: { photos: saved.photos }, videos: saved.videos });
+  assert.equal(final.content.games.at(-1).title, '新旅程 2');
+  assert.equal(final.content.games.at(-1).memories.length, 2);
+});
+
+test('新游戏可以不填日期、时长和角色图，禁止越权路径、同名游戏和无效周期', async () => {
+  const oss = storage();
+  await migrate(oss, source, true);
+  const game = 'game-' + crypto.randomUUID();
+  const info = { title: '新游戏', hours: null, platform: 'PC', playPeriod: null };
+  const create = (id, fields) => runAlbum(oss, { action: 'saveAlbum', revision: 65,
+    createGame: true, game: id, changes: { info: { ...info, ...fields } } });
+  for (const id of ['peak', 'game-../abc', 'game-', 'constructor', game + '/abc']) {
+    await assert.rejects(create(id), /编号/);
+    await assert.rejects(runAlbum(oss, { action: 'list', game: id }, []), /不存在/);
+  }
+  await assert.rejects(create(game, { title: ' peak ' }), /已存在/);
+  await assert.rejects(create(game, { playPeriod: { start: '2026-12-25', end: '2026-12-20' } }), /日期/);
+  await assert.rejects(create(game, { hours: -1 }), /时长/);
+  const result = await create(game);
+  assert.equal(result.content.games.at(-1).character, 'assets/game-default.svg');
+});
+
+test('新增游戏和原有游戏共用相片授权范围，策略不包含删除和其他目录的写入', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../fc/album-video/photo-policy.mjs', import.meta.url));
+  const { Statement } = JSON.parse(execFileSync(process.execPath, [script]));
+  assert.equal(Statement.length, 2);
+  const [list, write] = Statement;
+  assert.deepEqual(list.Action, ['oss:ListObjects']);
+  assert.deepEqual(list.Condition.StringLike['oss:Prefix'], ['uu-album/games/*/photos/']);
+  assert.deepEqual(write.Action, ['oss:PutObject']);
+  assert.deepEqual(write.Resource, ['jpg', 'png', 'webp'].map(ext =>
+    'acs:oss:*:*:uu-memories-1/uu-album/games/*/photos/editor-*.' + ext));
+});

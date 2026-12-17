@@ -19,6 +19,21 @@
         "acs:oss:*:*:uu-memories-1/uu-album/content/v1/revisions.log",
         "acs:oss:*:*:uu-memories-1/uu-album/content/v1/snapshots/*.json"
       ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["oss:ListObjects"],
+      "Resource": ["acs:oss:*:*:uu-memories-1"],
+      "Condition": { "StringLike": { "oss:Prefix": ["uu-album/games/*/photos/"] } }
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["oss:PutObject"],
+      "Resource": [
+        "acs:oss:*:*:uu-memories-1/uu-album/games/*/photos/editor-*.jpg",
+        "acs:oss:*:*:uu-memories-1/uu-album/games/*/photos/editor-*.png",
+        "acs:oss:*:*:uu-memories-1/uu-album/games/*/photos/editor-*.webp"
+      ]
     }
   ]
 }

@@ -13,7 +13,7 @@ export function validateSections(patch, seed, available, check) {
       Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
     check(playPeriod === null || (date(playPeriod?.start) && date(playPeriod.end) && playPeriod.start <= playPeriod.end), '请检查游玩起止日期');
     next.info = {
-      title: string(title, 100, true), englishTitle: string(englishTitle, 100, true),
+      title: string(title, 100, true), englishTitle: string(englishTitle ?? '', 100) || title.trim(),
       platform: string(platform, 60, true), hours,
       playPeriod: playPeriod && { start: playPeriod.start, end: playPeriod.end }
     };

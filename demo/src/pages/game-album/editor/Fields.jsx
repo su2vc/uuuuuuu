@@ -12,7 +12,7 @@ export function Details({ section, value, update }) {
   </>;
   if (section === 'info') return <>
     {field('游戏名', 'title')}
-    {field('英文名', 'englishTitle')}
+    {field('英文名（选填）', 'englishTitle')}
     <div className={s.pair}>
       {field('平台', 'platform', 60)}
       <label>时长（小时）<input type="number" min="0" step="any" value={value.hours ?? ''}

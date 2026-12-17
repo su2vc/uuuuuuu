@@ -12,12 +12,20 @@
 
 以下命令在 `demo/` 下执行。迁移只处理已公开的文案和素材引用，不复制媒体，也不读取或发布旧草稿。
 
-1. 运行 `npm run fc:album`，再运行 `node fc/album-video/migrate.mjs --dry-run`。默认演练只在内存中读写。部署包 `dist/album-video-fc.zip` 含服务、SDK 和游戏目录白名单。日常改内容无需重新打包。
+1. 运行 `npm run fc:album`，再运行 `node fc/album-video/migrate.mjs --dry-run`。默认演练只在内存中读写。部署包 `dist/album-video-fc.zip` 含服务、SDK 和原有游戏目录白名单。日常改内容无需重新打包。
 2. 核对香港区 `uu-memories-1` 桶。保留防盗链，允许站点 `https://7uuuuuuu.cn` 跨域 GET 清单和媒体、PUT 上传文件，允许 Content-Type 并暴露 ETag。对照 [ram-policy.json](ram-policy.json) 给 `UUAlbumVideoFC` 增加清单目录的读写权限，保留已有媒体权限。无需删除或匿名列目录权限。
 3. 在已授权环境中运行 `node fc/album-video/migrate.mjs --apply`。使用具备上述清单读写权限的临时凭证，由环境变量 `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET`、`ALIBABA_CLOUD_SECURITY_TOKEN` 注入。脚本先比较线上静态清单与迁移源，允许补齐原来由组件提供的生日标题。只在没有正式版本时初始化。如果已有不同内容则退出。使用 `--verify` 仅回读校验，两种模式都检查网站来源的跨域读取和清单内容。首次核对完成后再开始编辑。
 4. 将 ZIP 部署到原香港区 FC 3.0 Web 函数 `album-video`。保持 Node.js 24 公共层、启动命令 `/opt/nodejs24/bin/node index.js`、端口 9000、超时 60 秒。保留带 Basic 认证的 HTTPS 触发器 `album-api`，仅接受 POST。触发器校验密码、处理跨域预检，允许站点来源及 Authorization 和 Content-Type。函数另行校验用户名。勿绑定匿名触发器。
 5. 发布前端。生产版使用原 FC 地址，可通过仓库变量 `ALBUM_VIDEO_API` 覆盖。开发服务器默认只读本地数据并试改。验证登录、编辑、保存、另一设备重新打开及恢复原值后再考虑撤掉随站备份。撤掉备份时还需处理构建检查、开发样本、目录白名单及访客读取失败时的重试。
-6. 新照片上传需额外授权。运行 `node fc/album-video/photo-policy.mjs` 核对附加权限，只允许列出现有游戏的 photos 目录、写入以 editor- 开头的新图片。绑定角色并确认权限后配置 `PHOTO_UPLOAD=true`。已有照片的排序和文案编辑不依赖此开关。
+6. 如果角色已按旧版策略授权，运行 `node fc/album-video/photo-policy.mjs` 生成仅含相片目录的增量策略，核对后绑定到 `UUAlbumVideoFC`。完整模板已含这些权限，无需重复添加。确认后在香港区 `album-video` 保留其他环境变量并设置 `PHOTO_UPLOAD=true`。重新登录编辑室后生效。原有照片排序和文案编辑不依赖此开关。
+
+## 日常新增游戏
+
+游戏下拉菜单支持搜索、方向键和回车，底部点击「新增游戏」。填写游戏名和平台，可选英文名、起止日期、时长和角色图。日期同时填写或同时留空。允许先上传相片和视频，预览核对后再点「保存并更新」。游戏按开始日期排序，未填写日期的排在最后。没有角色图时显示随站手柄图标，透明背景的图片更适合导航剪影。
+
+新游戏有独立的 `game-<UUID v4>` 目录，修改游戏名不会改变路径。角色图使用相片目录的 `editor-logo-` 前缀，与相册内容分开。上传的文件在保存前已经写入 OSS，放弃编辑不会删除文件。部署后新增游戏无需再修改代码或 RAM 策略。
+
+GitHub Pages 只发布前端。已有站点升级时无需重新迁移，单独更新原 `album-video` 函数的 ZIP 和上述权限即可。旧函数没有返回 `createGame` 时，前端隐藏新增游戏和更换角色图。部署后用独立草稿上传图片、角色图和 MP4，核对素材库、预览和网络响应。测试草稿无需发布。
 
 ## 存储与恢复
 

@@ -34,3 +34,12 @@ test('media sizes use binary units', () => {
   assert.equal(formatBytes(25 * 1024 ** 2), '25.0 MiB');
   assert.equal(formatBytes(2 * 1024 ** 3), '2.0 GiB');
 });
+
+test('上传重试遇到权限拒绝或已取消时立即停止', async () => {
+  const { retryTransfer } = await import('../src/shared/cloud.js');
+  let attempts = 0;
+  const fail = async () => { attempts++; throw Object.assign(new Error('禁止'), { status: 403 }); };
+  await assert.rejects(retryTransfer(fail), { status: 403 });
+  await assert.rejects(retryTransfer(fail, AbortSignal.abort()), { name: 'AbortError' });
+  assert.equal(attempts, 1);
+});

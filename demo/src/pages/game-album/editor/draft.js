@@ -3,7 +3,7 @@ import { isClip, mergeCatalog } from '../catalogModel.mjs';
 export function draftFor(content, game) {
   const { title, englishTitle, hours, platform, playPeriod, memories } = game;
   return {
-    info: { title, englishTitle: englishTitle || title, platform: platform || 'Steam', hours, playPeriod },
+    info: { title, character: game.character, englishTitle: englishTitle || title, platform: platform || 'Steam', hours, playPeriod },
     settings: { avatarMessage: content.avatarMessage ?? '', birthdayTitle: content.birthdayTitle ?? '' },
     notes: memories.filter(m => m.type === 'text').map(n => ({ ...n, body: n.paragraphs?.join('\n') || '' })),
     photos: memories.filter(m => m.type === 'gallery').flatMap(m => m.images),
@@ -24,6 +24,19 @@ export function diffDraft(base, draft) {
   }
   if (Object.keys(changes).length) result.changes = changes;
   return result;
+}
+
+export function gamePatch(base, draft, creating) {
+  const patch = diffDraft(base, draft);
+  if (creating) {
+    patch.createGame = true;
+    patch.changes = { ...patch.changes, info: draft.info };
+  }
+  if (patch.changes?.info) {
+    const info = patch.changes.info;
+    patch.changes.info = { ...info, title: info.title.trim(), englishTitle: info.englishTitle.trim() || info.title.trim() };
+  }
+  return patch;
 }
 
 export function applyEdit(content, id, { changes, videos, settings }) {

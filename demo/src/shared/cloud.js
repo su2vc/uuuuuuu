@@ -23,3 +23,17 @@ export function postFunction(endpoint, body, { authorization, signal, send = fet
   if (authorization) headers.Authorization = authorization;
   return send(url, { ...privateRequest, signal, headers, method: 'POST', body: JSON.stringify(body) });
 }
+
+// Retry only repeatable operations. Version commits and multipart start/finish
+// have their own recovery rules and must never be replayed here.
+export async function retryTransfer(operation, signal) {
+  for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
+    try { return await operation(); }
+    catch (error) {
+      const transient = error instanceof TypeError || [408, 429, 500, 502, 503, 504].includes(error.status);
+      if (!transient || attempt >= 2 || signal?.aborted) throw error;
+      await new Promise(resolve => setTimeout(resolve, 300 * 2 ** attempt));
+    }
+  }
+}

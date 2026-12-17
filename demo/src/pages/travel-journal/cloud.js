@@ -1,4 +1,4 @@
-import { basicAuth, httpsUrl, postFunction, privateRequest } from '../../shared/cloud.js';
+import { basicAuth, httpsUrl, postFunction, privateRequest, retryTransfer } from '../../shared/cloud.js';
 import { formatBytes } from './usage.js';
 import { cleanRecord } from './records.js';
 import { RemoteMedia } from './remoteMedia.js';
@@ -24,26 +24,41 @@ export function createJournalClient(endpoint, password, send = fetch) {
     return response.json();
   }
 
-  async function upload(kind, hash, file, signal) {
+  // Check the digest again before retrying. A lost PUT response can mean
+  // the immutable object was already accepted by OSS.
+  function upload(kind, hash, file, signal) {
+    return retryTransfer(() => putIfMissing(kind, hash, file, signal), signal);
+  }
+  async function putIfMissing(kind, hash, file, signal) {
     const { exists, signed } = await call({ action: 'upload', kind, hash, type: file.type, size: file.size }, signal);
     if (exists === true) return;
     const response = await send(signedUrl(signed), {
       ...privateRequest, signal, method: 'PUT', body: file,
       headers: { 'Content-Type': file.type, 'x-oss-forbid-overwrite': 'true' },
     });
-    if (!response.ok) throw new Error('上传中断，再次保存时会跳过已上传的影像。');
+    if (response.status === 409) {
+      const found = await call({ action: 'upload', kind, hash, type: file.type, size: file.size }, signal);
+      if (found.exists === true) return;
+    }
+    if (!response.ok) throw Object.assign(new Error(response.status === 403
+      ? '手帐上传被拒绝，请检查存储权限或重新保存。'
+      : '上传中断，再次保存时会跳过已上传的影像。'), { status: response.status });
   }
-  async function download(kind, hash, signal) {
+  function download(kind, hash, signal) {
+    return retryTransfer(() => getFile(kind, hash, signal), signal);
+  }
+  async function getFile(kind, hash, signal) {
     const { signed } = await call({ action: 'download', kind, hash }, signal);
     const response = await send(signedUrl(signed), { ...privateRequest, signal });
-    if (!response.ok) throw new Error('无法下载手帐，原有记录已保留。');
+    if (!response.ok) throw Object.assign(new Error('无法下载手帐，原有记录已保留。'), { status: response.status });
     return response.blob();
   }
 
   const session = new AbortController();
   const signal = session.signal;
   let revision, records, saving = false;
-  const sign = async hash => signedUrl((await call({ action: 'download', hash, kind: 'media' }, signal)).signed);
+  const sign = hash => retryTransfer(async () =>
+    signedUrl((await call({ action: 'download', hash, kind: 'media' }, signal)).signed), signal);
 
   // Reuse unexpired signatures across edits. Only keep files in the latest snapshot.
   let media = new Map();
@@ -70,7 +85,7 @@ export function createJournalClient(endpoint, password, send = fetch) {
   }
 
   async function list() {
-    const head = await call({ action: 'current' }, signal);
+    const head = await retryTransfer(() => call({ action: 'current' }, signal), signal);
     if (!Number.isSafeInteger(head.revision) || head.revision < 0 ||
         (head.revision === 0 ? head.hash !== null : !/^[a-f0-9]{64}$/.test(head.hash))) throw new Error('云端版本无效。');
     let snapshot = { rows: [], media: new Map() };

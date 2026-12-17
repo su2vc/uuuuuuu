@@ -4,7 +4,9 @@ import { asset } from '../assets.js';
 import { checkEdition, editorUser, loadVideoCatalog, videoApi, videoRequest } from '../videoCatalog.js';
 import { prepareContent } from '../content.js';
 import { Details } from './Fields.jsx';
-import { applyEdit, diffDraft, draftFor } from './draft.js';
+import { GamePicker } from './GamePicker.jsx';
+import { blankGame } from '../catalogModel.mjs';
+import { applyEdit, gamePatch, draftFor } from './draft.js';
 import { uploadClip, uploadPhoto } from './upload.js';
 import s from './editor.module.css';
 
@@ -56,7 +58,11 @@ function Desk({ initial, exit }) {
   const [content, setContent] = useState(initial.content);
   const [revision, setRevision] = useState(initial.revision);
   const [gameId, setGameId] = useState(content.games[0].id);
-  const game = content.games.find(g => g.id === gameId);
+  const lastGame = useRef(gameId);
+  const selected = content.games.find(g => g.id === gameId);
+  const creating = !selected;
+  const game = selected ?? blankGame(gameId);
+  const working = creating ? { ...content, games: [...content.games, game] } : content;
   const base = draftFor(content, game);
   const [draft, setDraft] = useState(base);
   const [section, setSection] = useState('info');
@@ -68,14 +74,17 @@ function Desk({ initial, exit }) {
   const [percent, setPercent] = useState(0);
   const task = useRef(null);
   const picker = useRef(null);
-  const patch = diffDraft(base, draft);
-  const dirty = Object.keys(patch).length > 0;
+  const patch = gamePatch(base, draft, creating);
+  const dirty = creating ? JSON.stringify(draft) !== JSON.stringify(base) : Object.keys(patch).length > 0;
   const locked = Boolean(busy);
   const call = (body, signal) => videoRequest(initial.password, body, signal);
   const items = Array.isArray(draft[section]) ? draft[section] : null;
   const active = items ? items[index] : draft[section];
   const photos = section === 'photos';
-  const original = draftFor(initial.original, initial.original.games.find(g => g.id === gameId));
+  const original = draftFor(initial.original, initial.original.games.find(g => g.id === gameId) ?? game);
+  const current = { ...game, ...draft.info, title: draft.info.title.trim() || '新游戏' };
+  const canCreate = !videoApi || initial.createGame;
+  const canUploadImage = videoApi && initial.photoUpload;
 
   useEffect(() => () => task.current?.abort(), []);
   useEffect(() => {
@@ -99,6 +108,14 @@ function Desk({ initial, exit }) {
     setGameId(id);
     setDraft(draftFor(content, content.games.find(g => g.id === id)));
     select(section);
+  }
+  function createGame() {
+    if (!discardOK()) return;
+    if (!creating) lastGame.current = gameId;
+    const game = blankGame('game-' + crypto.randomUUID());
+    setGameId(game.id);
+    setDraft(draftFor(content, game));
+    select('info');
   }
   function change(next, position = index) {
     setDraft({ ...draft, [section]: next });
@@ -140,7 +157,12 @@ function Desk({ initial, exit }) {
     if (!file) return;
     setPercent(0);
     perform('上传中', async signal => {
-      add(photos ? await uploadPhoto(file, gameId, call, signal) : await uploadClip(file, gameId, call, setPercent, signal));
+      if (section === 'info') {
+        const { src } = await uploadPhoto(file, gameId, call, signal, fetch, 'signCharacter');
+        update({ character: src });
+      } else {
+        add(photos ? await uploadPhoto(file, gameId, call, signal) : await uploadClip(file, gameId, call, setPercent, signal));
+      }
       setFeedback('文件已上传，保存后访客可见');
     });
   }
@@ -158,6 +180,16 @@ function Desk({ initial, exit }) {
     });
   }
   function checked() {
+    const { title, platform, playPeriod } = draft.info;
+    const duplicate = content.games.some(g => g.id !== gameId && g.title.trim().toLowerCase() === title.trim().toLowerCase());
+    const invalidPeriod = playPeriod && (!playPeriod.start || !playPeriod.end || playPeriod.start > playPeriod.end);
+    const problem = !title.trim() || !platform.trim() ? '请填写游戏名和平台'
+      : duplicate ? '游戏名已存在' : invalidPeriod ? '请检查游玩起止日期' : '';
+    if (problem) {
+      select('info');
+      setFeedback(problem);
+      return;
+    }
     for (const tab of ['notes', 'videos']) {
       const i = draft[tab].findIndex(v => !v.title.trim() || (tab === 'notes' && !v.excerpt.trim()));
       if (i >= 0) {
@@ -171,7 +203,7 @@ function Desk({ initial, exit }) {
       setFeedback('请填写生日祝福');
       return;
     }
-    try { return prepareContent(applyEdit(content, gameId, patch)); }
+    try { return prepareContent(applyEdit(working, gameId, patch)); }
     catch (error) { select('info'); setFeedback('请检查游戏资料和日期 · ' + error.message); }
   }
   function show(birthday = false) {
@@ -205,17 +237,17 @@ function Desk({ initial, exit }) {
     <section className={s.toolbar}>
       {section === 'settings' ? <><strong>整本纪念册共用</strong>
         <button disabled={locked} onClick={() => show(true)}>播放生日祝福</button></> :
-        <select aria-label="选择游戏" disabled={locked} value={gameId} onChange={e => switchGame(e.target.value)}>
-          {content.games.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
-        </select>}
+        <GamePicker games={working.games.map(g => g.id === gameId ? current : g)} current={current}
+          disabled={locked} choose={switchGame} create={canCreate && !creating ? createGame : null}/>}
+      {creating && section !== 'settings' && <button disabled={locked} onClick={() => switchGame(lastGame.current)}>取消新增</button>}
       {section === 'notes' && <button disabled={locked} onClick={() => add({
         type: 'text', id: 'note-' + crypto.randomUUID(), title: '', excerpt: '', body: ''
       })}>＋ 添加笔记</button>}
       {(photos || section === 'videos') && <>
         <input hidden ref={picker} type="file" accept={photos ? 'image/jpeg,image/png,image/webp' : 'video/mp4,.mp4'} onChange={upload}/>
         <button disabled={locked} onClick={browse} aria-expanded={!!library}><CloudArrowDown size={20}/>素材库</button>
-        <button disabled={locked || !videoApi || (photos && !initial.photoUpload)} onClick={() => picker.current.click()}>
-          <UploadSimple size={20}/>{photos && !initial.photoUpload ? '上传相片待授权' : '上传' + tabs[section]}</button>
+        <button disabled={locked || !videoApi || (photos && !canUploadImage)} onClick={() => picker.current.click()}>
+          <UploadSimple size={20}/>{photos && !canUploadImage ? '相片上传未开通' : '上传' + tabs[section]}</button>
       </>}
     </section>
     {available && <div className={s.inventory}>
@@ -240,11 +272,18 @@ function Desk({ initial, exit }) {
           <button disabled={index === items.length - 1} onClick={() => move(1)}><ArrowDown/>下移</button>
           <button className={s.remove} onClick={remove}><Trash/>移除</button>
         </div>}
+        {section === 'info' && <div className={s.logo}>
+          <img src={asset(draft.info.character)} alt="游戏角色图"/>
+          {canUploadImage && initial.createGame && <>
+            <input hidden ref={picker} type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/>
+            <button onClick={() => picker.current.click()}><UploadSimple size={18}/>更换角色图</button>
+          </>}
+        </div>}
         {!preview && <Details section={section} value={active} update={update}/>}
       </fieldset> : <div className={s.empty}>还没有{tabs[section]}</div>}
     </div>
     <footer className={s.status}>
-      <span role="status">{busy === '上传中' && !photos ? '上传中 ' + percent + '%' : busy || feedback ||
+      <span role="status">{busy === '上传中' && section === 'videos' ? '上传中 ' + percent + '%' : busy || feedback ||
         (!videoApi ? '仅预览 · 改动不会保存' : dirty ? '有未保存的改动' : '保存后访客可见')}</span>
       {busy === '上传中' ? <button onClick={() => task.current?.abort()}>取消上传</button> :
         <button className={s.primary} disabled={!dirty || locked || !videoApi} onClick={save}><Check size={18}/>保存并更新</button>}

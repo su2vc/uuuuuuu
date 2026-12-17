@@ -7,7 +7,7 @@
   padding: clamp(14px, 4vw, 50px);
   font-size: 15px;
 }
-.room :is(button,select,input:not([hidden]),textarea) {
+.room :is(button,input:not([hidden]),textarea) {
   min-height: 44px;
   background: #fffefa;
   border: 1px solid var(--line);
@@ -60,7 +60,6 @@
 .top,.toolbar,.status,.actions { display: flex; gap: 10px; align-items: center }
 .top,.status { justify-content: space-between }
 .toolbar { margin: 22px 0 14px; flex-wrap: wrap }
-.toolbar select { margin-right: auto; font-weight: bold; min-width: 250px; font-size: 16px }
 .inventory { margin-bottom: 14px; overflow: auto; max-height: 230px }
 .inventory button { margin: 4px; overflow-wrap: anywhere }
 .work { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 18px }
@@ -79,7 +78,6 @@
 .status { position: sticky; bottom: 0; background: #f6f4ed; padding: 14px 2px max(14px, env(safe-area-inset-bottom)); color: #665974 }
 @media(max-width:720px) {
   .work { grid-template-columns: minmax(0,1fr); gap: 12px }
-  .toolbar select { width: 100% }
   .toolbar button { flex: auto; padding: 8px }
   .items { flex: auto; max-height: 145px }
   .roll { gap: 4px; padding: 12px }
@@ -146,5 +144,55 @@ body:has(.preview[open]) { overflow: hidden }
   .pair { grid-template-columns: minmax(0,1fr) }
   .top { gap: 6px }
   .top button { padding: 8px }
-  .toolbar select { min-width: 0; max-width: 100% }
+}
+
+.picker { position: relative; width: min(310px,100%); margin-right: auto; min-width: 0; z-index: 2 }
+.picker .trigger, .choices button {
+  display: grid;
+  grid-template-columns: 34px minmax(0,1fr) 18px;
+  text-align: left;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 12px;
+}
+.picker .trigger { font-weight: 700; font-size: 16px; box-shadow: 0 2px 0 #4930630c }
+.picker .trigger[aria-expanded=true] { border-color: #997dbe; box-shadow: 0 0 0 3px #e7dff5 }
+.trigger svg { transition: transform .16s }
+.trigger[aria-expanded=true] svg { transform: rotate(180deg) }
+.picker img { width: 34px; height: 34px; object-fit: contain }
+.picker span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 13px 32px #48345e21, 0 2px 5px #48345e0a;
+  background: #fffefa;
+  padding: 6px;
+  animation: unfold .16s ease-out;
+}
+@keyframes unfold { from { opacity: 0; transform: translateY(-5px) } }
+.search { display: flex; gap: 6px; align-items: center; color: #736587; padding: 0 10px; border-bottom: 1px solid #eeeae4 }
+.menu .search input:not([hidden]) { border: 0; padding: 7px 2px; outline: none }
+.search:focus-within { border-color: #997dbe }
+.choices { overflow-y: auto; overscroll-behavior: contain; max-height: min(312px,36dvh); margin: 5px 0 }
+.choices button { border: 0; padding: 5px 10px }
+.choices button[data-active=true] { background: #f3eff9 }
+.choices button[aria-selected=true] { background: #e9e2f7; color: #584176; font-weight: 700 }
+.menu .newGame { width: 100%; border: 0; background: #f6f3eb; color: #584176; font-weight: 650 }
+.menu p { padding: 14px; text-align: center; color: #736587 }
+.logo { display: flex; align-items: center; gap: 18px; flex-wrap: wrap }
+.logo img { width: 96px; height: 82px; object-fit: contain; background: #f6f3eb; border-radius: 10px; padding: 5px }
+@media(max-width:720px) {
+  .picker { width: 100% }
+  .toolbar .picker button { flex: none }
+  .pair label { min-width: 0 }
+  .pair input { max-width: 100% }
+}
+@media(prefers-reduced-motion:reduce) {
+  .menu { animation: none }
+  .trigger svg { transition: none }
 }

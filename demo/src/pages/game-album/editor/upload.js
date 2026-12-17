@@ -1,4 +1,4 @@
-import { httpsUrl, privateRequest } from '../../../shared/cloud.js';
+import { httpsUrl, privateRequest, retryTransfer } from '../../../shared/cloud.js';
 
 // The album bucket checks the referring site. Only send the origin, never its path.
 function putAlbumFile(send, signed, body, signal) {
@@ -19,20 +19,15 @@ export async function uploadClip(file, game, call, progress, signal, send = fetc
   try {
     for (let offset = 0; offset < file.size; offset += partSize) {
       const part = file.slice(offset, offset + partSize, 'application/octet-stream');
-      for (let attempt = 1; ; attempt++) {
-        signal.throwIfAborted();
-        try {
-          const { signed } = await call({ ...task, action: 'sign', number: etags.length + 1 }, signal);
-          const response = await putAlbumFile(send, signed, part, signal);
-          if (!response.ok) throw new Error('上传失败，请检查 OSS 写入权限');
-          const tag = response.headers.get('etag');
-          if (!tag) throw new Error('无法读取分片校验值，请检查 OSS 跨域规则的 ETag 设置');
-          etags.push(tag);
-          break;
-        } catch (error) {
-          if (attempt === 3 || signal.aborted) throw error;
-        }
-      }
+      const tag = await retryTransfer(async () => {
+        const { signed } = await call({ ...task, action: 'sign', number: etags.length + 1 }, signal);
+        const response = await putAlbumFile(send, signed, part, signal);
+        if (!response.ok) throw Object.assign(new Error('上传失败，请检查 OSS 写入权限'), { status: response.status });
+        const value = response.headers.get('etag');
+        if (!value) throw new Error('无法读取分片校验值，请检查 OSS 跨域规则的 ETag 设置');
+        return value;
+      }, signal);
+      etags.push(tag);
       progress(Math.round(99 * (offset + part.size) / file.size));
     }
     const { src } = await call({ ...task, action: 'finish', etags }, signal);
@@ -43,14 +38,19 @@ export async function uploadClip(file, game, call, progress, signal, send = fetc
   }
 }
 
-export async function uploadPhoto(file, game, call, signal, send = fetch) {
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 16 * 1024 ** 2) {
+export async function uploadPhoto(file, game, call, signal, send = fetch, action = 'signPhoto') {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || !file.size || file.size > 16 * 1024 ** 2) {
     throw new Error('请选择 16 MB 以内的 JPG、PNG 或 WebP');
   }
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error('图片无法打开'); });
   bitmap.close();
-  const { signed, src } = await call({ action: 'signPhoto', game, size: file.size, mime: file.type }, signal);
-  const response = await putAlbumFile(send, signed, file, signal);
-  if (!response.ok) throw new Error('相片上传失败，请重新选择');
+  const { signed, src } = await retryTransfer(() =>
+    call({ action, game, size: file.size, mime: file.type }, signal), signal);
+  // Reuse the same signed key: a lost response must not create duplicate photos.
+  await retryTransfer(async () => {
+    const response = await putAlbumFile(send, signed, file, signal);
+    if (!response.ok) throw Object.assign(new Error(response.status === 403
+      ? '相片上传被拒绝，请检查游戏图片目录的写入权限' : '相片上传失败，请重试'), { status: response.status });
+  }, signal);
   return { src };
 }

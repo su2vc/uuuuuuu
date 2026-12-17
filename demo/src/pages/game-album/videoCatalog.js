@@ -16,7 +16,7 @@ export async function videoRequest(password, payload, signal) {
   const response = await postFunction(videoApi, payload, { signal, authorization: basicHeader(password) });
   if (response.status === 401 || response.status === 403) throw new Error('管理密码不正确或没有访问权限');
   const data = await response.json().catch(() => { throw new Error('编辑服务暂时无法访问'); });
-  if (!response.ok) throw new Error(data.error || '编辑服务暂时无法访问');
+  if (!response.ok) throw Object.assign(new Error(data.error || '编辑服务暂时无法访问'), { status: response.status });
   return data;
 }
 

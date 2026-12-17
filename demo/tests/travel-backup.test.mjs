@@ -143,6 +143,14 @@ function simulatedService() {
       assert.equal(storage.has(key), false);
       storage.set(key, options.body);
       writes.push(key);
+      if (state.losePutResponse) {
+        state.losePutResponse = false;
+        throw new TypeError('上传响应丢失');
+      }
+    }
+    if (options.method !== 'PUT' && state.failRead) {
+      state.failRead = false;
+      throw new TypeError('下载响应丢失');
     }
     if (options.method !== 'PUT' && key.includes('/media/')) state.mediaReads++;
     return new Response(storage.get(key));
@@ -285,4 +293,18 @@ test('usage counts each digest once including posters, text edits reuse signed U
   assert.notEqual(other[0].photos[0].blob, media);
   client.close();
   assert.equal(client.usage().bytes, 0);
+});
+
+test('上传或读取短暂断网后重新核对摘要，丢失成功响应时不重复上传', async () => {
+  const service = simulatedService();
+  const client = service.connect();
+  await client.list();
+  service.losePutResponse = true;
+  const rows = await client.write([trip()]);
+  assert.equal(rows.length, 1);
+  assert.equal(service.writes.length, 3);
+  assert.equal(service.actions.filter(a => a === 'upload').length, 4);
+  service.failRead = true;
+  assert.equal((await service.connect().list())[0].title, trip().title);
+  assert.equal(service.actions.filter(a => a === 'download').length, 2);
 });

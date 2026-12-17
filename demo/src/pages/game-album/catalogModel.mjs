@@ -1,3 +1,10 @@
+// Game IDs stay stable across renames. Only this namespace can be created online.
+export const newGameId = /^game-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export function blankGame(id) {
+  return { id, title: '', englishTitle: '', platform: 'Steam', hours: null, playPeriod: null,
+    character: 'assets/game-default.svg', memories: [] };
+}
+
 export const isClip = item => item.type === 'video' || item.type === 'featuredVideo';
 
 export function mergeCatalog(content, { games = {}, sections = {}, settings = {} }) {
