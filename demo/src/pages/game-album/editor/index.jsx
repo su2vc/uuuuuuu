@@ -5,7 +5,7 @@ import { checkEdition, editorUser, loadVideoCatalog, videoApi, videoRequest } fr
 import { prepareContent } from '../content.js';
 import { Details } from './Fields.jsx';
 import { GamePicker } from './GamePicker.jsx';
-import { blankGame } from '../catalogModel.mjs';
+import { blankGame, mediaKey } from '../catalogModel.mjs';
 import { applyEdit, gamePatch, draftFor } from './draft.js';
 import { uploadClip, uploadPhoto } from './upload.js';
 import s from './editor.module.css';
@@ -13,6 +13,7 @@ import s from './editor.module.css';
 const two = n => String(n).padStart(2, '0');
 const Preview = lazy(() => import('./Preview.jsx'));
 const tabs = { info: '资料', notes: '笔记', photos: '相片', videos: '视频', settings: '彩蛋' };
+const libraryKey = src => mediaKey(asset(src));
 const titleFromKey = name => name.replace(/(-[a-f0-9-]{36})?\.mp4$/i, '');
 const message = err => err instanceof TypeError ? '连接失败，请检查网络和上传权限' : err.message;
 
@@ -172,10 +173,10 @@ function Desk({ initial, exit }) {
       const pool = new Map();
       if (videoApi && (!photos || initial.photoUpload)) {
         const { files } = await call({ action: photos ? 'photos' : 'list', game: gameId }, signal);
-        for (const file of files) pool.set(file.src, photos ? { src: file.src } :
+        for (const file of files) pool.set(libraryKey(file.src), photos ? { src: file.src } :
           { src: file.src, type: 'video', title: titleFromKey(file.name), description: '' });
       }
-      for (const entry of [...original[section], ...base[section]]) pool.set(asset(entry.src), entry);
+      for (const entry of [...original[section], ...base[section]]) pool.set(libraryKey(entry.src), entry);
       setLibrary([...pool.values()]);
     });
   }
@@ -222,7 +223,8 @@ function Desk({ initial, exit }) {
       setFeedback('已保存，刷新纪念册即可查看');
     });
   }
-  const available = library?.filter(f => !items.some(v => asset(v.src) === asset(f.src)));
+  const collected = library && new Set(items.map(v => libraryKey(v.src)));
+  const available = library?.filter(f => !collected.has(libraryKey(f.src)));
   return <div className={s.desk}>
     <header className={s.top}>
       <div><p className={s.label}><FilmStrip size={18}/> GAME ALBUM</p><h1>纪念册编辑室</h1></div>

@@ -252,3 +252,21 @@ test('新增游戏和原有游戏共用相片授权范围，策略不包含删�
   assert.deepEqual(write.Resource, ['jpg', 'png', 'webp'].map(ext =>
     'acs:oss:*:*:uu-memories-1/uu-album/games/*/photos/editor-*.' + ext));
 });
+
+test('素材库按 OSS 路径识别缩略图，保存仍只允许已核验的完整地址', async t => {
+  const { mediaKey } = await import('../src/pages/game-album/catalogModel.mjs');
+  const oss = storage();
+  await migrate(oss, source, true);
+  const env = process.env.PHOTO_UPLOAD;
+  t.after(() => { if (env === undefined) delete process.env.PHOTO_UPLOAD; else process.env.PHOTO_UPLOAD = env; });
+  process.env.PHOTO_UPLOAD = 'true';
+  const preview = split(source).photos.find(p => p.src.includes('?x-oss-process='));
+  const raw = new URL(preview.src);
+  raw.search = '';
+  assert.equal(mediaKey(preview.src), raw.href);
+  oss.listV2 = async () => ({ objects: [{ name: raw.pathname.slice(1), size: 768 }] });
+  const publish = photos => runAlbum(oss, save(65, { changes: { photos } }));
+  await assert.rejects(publish([preview, { src: raw.href }]), /重复/);
+  await assert.rejects(publish([{ src: raw.href + '?x-oss-process=untrusted' }]), /不属于/);
+  assert.equal(split((await publish([preview])).content).photos[0].src, preview.src);
+});

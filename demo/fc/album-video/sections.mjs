@@ -1,3 +1,4 @@
+import { mediaKey } from '../../src/pages/game-album/catalogModel.mjs';
 import { randomUUID } from 'node:crypto';
 
 export function validateSections(patch, seed, available, check) {
@@ -21,8 +22,12 @@ export function validateSections(patch, seed, available, check) {
   if ('photos' in patch) {
     check(Array.isArray(patch.photos) && patch.photos.length <= 500);
     const valid = new Set([...seed.images.map(item => item.src), ...available]);
+    const used = new Set();
     next.photos = patch.photos.map(item => {
       check(valid.delete(item?.src), '照片重复、已丢失或不属于当前游戏');
+      const key = mediaKey(item.src);
+      check(!used.has(key), '照片重复');
+      used.add(key);
       return { src: item.src, caption: string(item.caption ?? '', 200), note: string(item.note ?? '', 3000) };
     });
   }

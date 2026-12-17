@@ -5,6 +5,10 @@ export function blankGame(id) {
     character: 'assets/game-default.svg', memories: [] };
 }
 
+// A resized OSS preview and its source are one library item. Never change
+// the saved URL or use this comparison key for upload authorization.
+export const mediaKey = src => src.split('?x-oss-process=')[0];
+
 export const isClip = item => item.type === 'video' || item.type === 'featuredVideo';
 
 export function mergeCatalog(content, { games = {}, sections = {}, settings = {} }) {
