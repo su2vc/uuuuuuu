@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 
@@ -117,18 +117,13 @@ export async function run(oss, body) {
   return { signed };
 }
 
-// A function-side check also fails closed if a trigger is accidentally made anonymous.
+// FC verifies the password before invocation. Only expose this function
+// through the Basic-authenticated travel-api trigger.
 export function authorize(headers, env) {
-  if (!env.TRAVEL_ORIGIN || !hashPattern.test(env.TRAVEL_PASSWORD_SHA256 || '')) {
-    throw new RequestError(503, '手帐服务未配置');
-  }
+  if (!env.TRAVEL_ORIGIN) throw new RequestError(503, '手帐服务未配置');
   if (headers.origin !== env.TRAVEL_ORIGIN) throw new RequestError(403, '来源不允许');
-  const auth = headers.authorization || '';
-  const value = auth.startsWith('Basic ') ? Buffer.from(auth.slice(6), 'base64').toString() : '';
-  const prefix = 'travel-owner:';
-  const password = value.slice(prefix.length);
-  const actual = createHash('sha256').update(password).digest();
-  if (!value.startsWith(prefix) || password.length < 12 || !timingSafeEqual(actual, Buffer.from(env.TRAVEL_PASSWORD_SHA256, 'hex'))) {
+  const token = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(headers.authorization || '')?.[1];
+  if (!token || !/^travel-owner:.+$/.test(Buffer.from(token, 'base64').toString('utf8'))) {
     throw new RequestError(401, '请验证手帐管理密码');
   }
 }

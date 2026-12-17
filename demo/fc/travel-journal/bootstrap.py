@@ -91,12 +91,11 @@ def provision(ref, password):
     # Create-only. A retry never overwrites existing functions or triggers.
     existing = fc('GET').get('functions', [])
     found = next((row for row in existing if row['functionName'] == FUNCTION), None)
-    env = dict(TRAVEL_BUCKET=BUCKET, TRAVEL_REGION='oss-' + REGION, TRAVEL_ORIGIN=ORIGIN,
-               TRAVEL_PASSWORD_SHA256=digest(password.encode()))
+    env = dict(TRAVEL_BUCKET=BUCKET, TRAVEL_REGION='oss-' + REGION, TRAVEL_ORIGIN=ORIGIN)
     if found:
         current = fc('GET', '/' + FUNCTION)
         if current.get('environmentVariables') != env:
-            raise RuntimeError('已存在不同配置或密码的旅行函数，未更改')
+            raise RuntimeError('已存在不同配置的旅行函数，未更改')
         triggers = fc('GET', '/' + FUNCTION + '/triggers').get('triggers', [])
         if triggers:
             if len(triggers) != 1 or triggers[0]['triggerName'] != TRIGGER:

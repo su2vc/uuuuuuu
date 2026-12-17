@@ -61,16 +61,23 @@ test('invalid or oversized clips, missing posters, and non-image posters are rej
 const origin = 'https://example.com';
 const endpoint = 'https://api.example.com/';
 const password = 'Test-Only-Password1!';
-const env = { TRAVEL_ORIGIN: origin, TRAVEL_PASSWORD_SHA256: createHash('sha256').update(password).digest('hex') };
+const env = { TRAVEL_ORIGIN: origin };
 const header = value => ({ origin, authorization: 'Basic ' + btoa(value) });
 
-test('FC rejects wrong owners, missing config, non-site requests, album bucket and invalid signing inputs', async () => {
+test('travel-api owns password rotation while the function checks origin and account', () => {
   const good = header('travel-owner:' + password);
   authorize(good, env);
-  assert.throws(() => authorize(good, {}));
-  assert.throws(() => authorize({ ...good, origin: 'https://other.example' }, env));
-  assert.throws(() => authorize(header('album-editor:' + password), env));
-  assert.throws(() => authorize(header('travel-owner:' + password + 'x'), env));
+  authorize(header('travel-owner:' + password + 'x'), env);
+  assert.throws(() => authorize(good, {}), { status: 503 });
+  assert.throws(() => authorize({ ...good, origin: 'https://other.example' }, env), { status: 403 });
+  for (const request of [{ origin }, { origin, authorization: 'Bearer token' },
+    { origin, authorization: good.authorization + '!' }, header('travel-owner:'),
+    header('travel-owner-other:' + password), header('album-editor:' + password)]) {
+    assert.throws(() => authorize(request, env), { status: 401 });
+  }
+});
+
+test('FC rejects the album bucket and invalid signing inputs', async () => {
   const config = { TRAVEL_BUCKET: 'travel-only', TRAVEL_REGION: 'oss-cn-shanghai', TRAVEL_MEDIA_HOST: 'travel.example.com', ALIBABA_CLOUD_SECURITY_TOKEN: 'token' };
   assert.equal(storageOptions(config).cname, true);
   assert.throws(() => storageOptions({ ...config, TRAVEL_BUCKET: 'uu-memories-1' }));
