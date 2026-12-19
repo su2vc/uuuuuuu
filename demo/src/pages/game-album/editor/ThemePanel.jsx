@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Eye, Play, CalendarDots } from '@phosphor-icons/react';
+import { Check, Eye, CalendarDots } from '@phosphor-icons/react';
 import { defaults, parseTheme, themes, holidays, daysPerMonth } from '../../../themes/rules.js';
 import { useToday } from '../../../themes/Theme.jsx';
 import { rememberTheme } from '../../../themes/usePublishedTheme.js';
@@ -82,12 +82,11 @@ export function ThemePanel({ editor, update, preview, locked }) {
     <div className={s.themeBottom}>
       <Schedule schedule={draft.schedule} invalid={invalid} update={schedule => update({schedule})}/>
       <div className={s.paper}>
-        <p className={s.label}>纪念册 · 长按 U 的祝福</p>
+        <p className={s.label}>节日当天 · 长按 U 5 秒后松开</p>
         {Object.entries(themes).filter(([,t])=>t.greeting).map(([id,t])=><div className={s.greeting} key={id}>
           <label htmlFor={'message-'+id}>{t.name}</label>
           <input id={'message-'+id} maxLength={36} placeholder={t.greeting} value={draft.greetings[id] ?? ''}
             onChange={e=>update({greetings:{...draft.greetings,[id]:e.target.value}})}/>
-          {t.countdown && <button aria-label={'预演'+t.name+'倒计时'} onClick={()=>preview(id,true)}><Play size={14}/>倒计时</button>}
         </div>)}
       </div>
     </div>

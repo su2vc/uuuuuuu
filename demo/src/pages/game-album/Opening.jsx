@@ -1,5 +1,7 @@
 import { useTheme } from '../../themes/Theme.jsx';
-import { Celebration } from '../../themes/Season.jsx';
+import { Scenery } from '../../themes/Season.jsx';
+import { isGreetingDay } from '../../themes/rules.js';
+import { Fireworks, Greeting, TapSparkle } from './HolidayMagic.jsx';
 import { Gift } from '../../themes/Illustrations.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from '@phosphor-icons/react';
@@ -13,10 +15,10 @@ export function Opening({
   onComplete,
   onReveal,
   birthdayTitle,
-  rehearse = false,
+  previewGreeting = false,
   celebrate = false
 }) {
-  const { id, palette } = useTheme();
+  const { id, palette, greeting } = useTheme();
   const sceneRef = useRef(null);
   const mount = useRef(null),
     motion = useRef({
@@ -32,14 +34,24 @@ export function Opening({
   const [celebrating, setCelebrating] = useState(celebrate),
     openingScreen = useRef(null);
   const finishBirthday = () => setCelebrating(false);
-  const [rain, setRain] = useState(0), [raining, setRaining] = useState(false);
-  const endRain = useCallback(() => setRaining(false), []);
+  const [release, setRelease] = useState(null);
+  const endRain = useCallback(() => setRelease(null), []);
   const audio = useKeepsakeAudio();
   const squeeze = useSqueezePress({
+    holdMs: 5000,
     disabled: celebrating || phase !== 'idle',
-    onStart: audio.startCharge,
+    onStart: duration => {
+      audio.startCharge(duration);
+      if (greeting && (previewGreeting || isGreetingDay(id))) {
+        document.fonts?.load('40px "Ma Shan Zheng"', greeting).catch(() => {});
+      }
+    },
     onEnd: audio.stopEffects,
-    onRelease: () => { audio.play('rain'); setRain(value => value + 1); setRaining(true); }
+    onRelease: () => {
+      audio.play('rain');
+      const message = previewGreeting || isGreetingDay(id) ? greeting : null;
+      setRelease({ at: performance.now(), message });
+    }
   });
   done.current = onComplete;
   reveal.current = onReveal;
@@ -70,7 +82,6 @@ export function Opening({
   }, [celebrating]);
   const open = () => {
     if (phase !== 'idle' || celebrating) return;
-    audio.openAlbum();
     audio.play('box', 1, palette.notes);
     if (fallback || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       done.current();
@@ -92,8 +103,8 @@ export function Opening({
     motion.current.x = 0;
     motion.current.y = 0;
   }}>
-    {!celebrating && id !== 'default' && <Celebration key={id} scene={mount} raining={raining} rehearse={rehearse}/>}
-    <h1 className="brand-u"><button className="opening-secret" aria-label="U，长按 2 秒后松开有惊喜"
+    {!celebrating && id !== 'default' && <><Scenery/><TapSparkle scene={mount}/></>}
+    <h1 className="brand-u"><button className="opening-secret" aria-label="U，长按 5 秒后松开有惊喜"
       disabled={celebrating || phase !== 'idle'} {...squeeze.bindings}>U</button></h1>
     <div className="opening-scene" ref={mount} role="img" aria-label="立体纪念盒，内有回忆照片"
       onClick={e => { if (sceneRef.current?.hitBox(e.clientX, e.clientY)) open(); }}/>
@@ -105,7 +116,11 @@ export function Opening({
       onPointerEnter={() => motion.current.hover = true} onPointerLeave={() => motion.current.hover = false}>
       <ArrowRight size={27} weight="bold" aria-hidden="true"/>
     </button>
-    {raining && <ReleaseMagic key={rain} variant="rain" onComplete={endRain}/>}
+    {release && <div key={release.at} className="opening-magic">
+      <Fireworks/>
+      <ReleaseMagic variant="rain" onComplete={endRain}/>
+      {release.message && <Greeting message={release.message}/>}
+    </div>}
     {celebrating && <BirthdayCelebration title={birthdayTitle} onComplete={finishBirthday}/>}
   </section>;
 }

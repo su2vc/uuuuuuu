@@ -28,7 +28,7 @@ export function Theme({ config = defaults, override, children }) {
   const today = useToday(config);
   const id = override || today;
   const greeting = config.greetings[id] || themes[id].greeting;
-  return <ThemeContext.Provider value={{ id, palette: palettes[id], greeting, schedule: config.schedule }}>
+  return <ThemeContext.Provider value={{ id, palette: palettes[id], greeting }}>
     <div className="fest-scope" data-season={id} style={swatches(id)}>{children}</div>
   </ThemeContext.Provider>;
 }

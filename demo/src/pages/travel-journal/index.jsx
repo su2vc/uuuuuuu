@@ -1,3 +1,4 @@
+import { ThemeMusic } from '../../shared/audio/KeepsakeSound.jsx';
 import { lazy } from 'react';
 import { asset } from '../../shared/assets.js';
 import { managementCache } from '../../shared/managementSession.js';
@@ -31,7 +32,10 @@ export default function TravelJournalPage() {
   const { session, restoring, pending, error, submit } = useManagementLogin(journalCache, openJournal);
   if (restoring) return <div style={paper} className="travel-page travel-lock" role="status">正在读取云端…</div>;
   if (endpoint && !session) return <div style={paper}><JournalGate submit={submit} busy={pending} error={error} /></div>;
-  return <JournalWorkspace cloud={session?.client} initialRows={session?.rows} />;
+  return <>
+    <ThemeMusic/>
+    <JournalWorkspace cloud={session?.client} initialRows={session?.rows} />
+  </>;
 }
 
 // Theme previews never create a journal client, receive credentials or fetch private entries.

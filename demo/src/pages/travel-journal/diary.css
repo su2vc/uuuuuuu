@@ -158,3 +158,10 @@
 .travel-cloud-conflict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .travel-cloud-conflict button { text-decoration: underline; font-weight: 600; padding: 8px; }
 @media (max-width: 760px) { .travel-lock .travel-cloud { transform: none; } }
+@media (max-width: 980px) {
+  .travel-header-end { gap: 4px }
+}
+@media (max-width: 420px), (min-width: 761px) and (max-width: 980px) {
+  .travel-page .travel-sync-status { width: 18px; white-space: nowrap; overflow: hidden }
+  .travel-sync-status svg { flex-shrink: 0 }
+}

@@ -1,0 +1,90 @@
+/* Ma Shan Zheng greeting subset. SIL OFL in public/assets/fonts/MaShanZheng-OFL.txt. */
+@font-face {
+  font-family:"Ma Shan Zheng";
+  src:url("./ma-shan-zheng-wishes.woff2") format("woff2");
+  font-display:swap;
+}
+
+.opening-magic {
+  position:absolute;
+  inset:0;
+  z-index:4;
+  pointer-events:none;
+}
+
+.fest-burst { display:none; position:absolute; z-index:3; width:0; height:0; pointer-events:none }
+.fest-burst i {
+  position:absolute;
+  width:3px;
+  height:13px;
+  border-radius:100%;
+  background:var(--fest-gold);
+  box-shadow:0 0 6px #ffda7d;
+  transform-origin:0 0;
+  transform:translateY(var(--distance));
+}
+.fest-burst i:nth-child(odd) { background:var(--fest-front,var(--fest-box)) }
+.fest-show .fest-burst { scale:1.4 }
+.fest-show .fest-burst:nth-child(2) { animation-delay:.45s }
+.fest-show .fest-burst:nth-child(3) { animation-delay:.9s; scale:.88 }
+
+.opening-magic:has(.fest-wish) .release-rain { mask-image:linear-gradient(transparent 23%,black 40%) }
+.fest-wish {
+  position:absolute;
+  z-index:31;
+  top:16%;
+  left:50%;
+  translate:-50% -50%;
+  text-align:center;
+  width:max-content;
+  max-width:64%;
+  color:var(--fest-front);
+  font:400 clamp(32px,min(4.2vw,6vh),60px)/1.35 "Ma Shan Zheng","STKaiti","Kaiti SC","KaiTi","FangSong","Songti SC","Noto Serif CJK SC",serif;
+  letter-spacing:.1em;
+  text-indent:.1em;
+  text-shadow:0 2px 0 color-mix(in srgb,var(--fest-sky) 80%,transparent),0 0 12px var(--fest-sky);
+}
+.fest-wish[data-long=true] { font-size:clamp(18px,min(3vw,3.8vh),36px); letter-spacing:.04em }
+.fest-script { text-wrap:balance }
+.fest-script > span { display:inline-block; white-space:pre; text-indent:0 }
+.fest-wish svg {
+  position:absolute;
+  top:96%;
+  left:50%;
+  translate:-50%;
+  width:min(94%,6em);
+  color:var(--fest-gold);
+  overflow:visible;
+}
+@media (max-width:680px) {
+  .fest-wish { top:19%; max-width:76% }
+  .fest-wish[data-long=true] { font-size:clamp(16px,4.5vw,22px) }
+  .fest-show .fest-burst { scale:.8 }
+}
+@media (max-height:490px) {
+  .fest-wish { top:13%; font-size:24px }
+  .fest-wish[data-long=true] { font-size:16px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .fest-burst { display:block; animation:fest-bloom 1.15s ease-out both }
+  .fest-wish { animation:wish-away .75s 5.35s ease-in both }
+  .fest-script > span { animation:wish-arrive .75s cubic-bezier(.18,.82,.28,1.24) both }
+  .fest-wish svg path:first-child { stroke-dasharray:1; animation:wish-draw .85s var(--draw-at) ease-in-out both }
+  .fest-wish svg path:last-child { transform-origin:227px 11px; animation:wish-glint .8s calc(var(--draw-at) + .62s) ease-out both }
+}
+@keyframes fest-bloom {
+  from { transform:scale(.12); opacity:0 }
+  14% { opacity:1 }
+  to { transform:translateY(30px) scale(1.2); opacity:0 }
+}
+@keyframes wish-arrive {
+  from { opacity:0; transform:translateY(.45em) rotate(-9deg) scale(.88) }
+  to { opacity:1; transform:none }
+}
+@keyframes wish-draw { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
+@keyframes wish-glint {
+  from { transform:scale(0) rotate(-60deg) }
+  60% { transform:scale(1.4) rotate(12deg) }
+  to { transform:scale(1) }
+}
+@keyframes wish-away { to { opacity:0; transform:translateY(-.3em) } }

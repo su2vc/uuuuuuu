@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const HOLD_MS = 2000;
-
 // Both keepsakes use one gesture: squeeze to a fixed size, then release.
 // Only gesture boundaries update React; the browser animates the transforms.
-export function useSqueezePress({ onTap, onRelease, onStart, onEnd, disabled = false }) {
+export function useSqueezePress({ onTap, onRelease, onStart, onEnd, holdMs = 2000, disabled = false }) {
   const latest = useRef(null);
   latest.current = { onTap, onRelease, onStart, onEnd, disabled };
   const press = useRef(null), animation = useRef(null);
@@ -42,22 +40,22 @@ export function useSqueezePress({ onTap, onRelease, onStart, onEnd, disabled = f
   useEffect(() => { if (disabled) cancel(); }, [disabled, cancel]);
   const begin = (button, gesture) => {
     if (latest.current.disabled || press.current) return;
-    latest.current.onStart?.(HOLD_MS);
+    latest.current.onStart?.(holdMs);
     animation.current?.cancel();
     const current = { ...gesture, button, start: performance.now() };
     press.current = current;
     setPhase('holding');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       animation.current = button.animate([{ transform: 'scale(1)' }, { transform: 'scale(.7) rotate(-4deg)' }], {
-        duration: HOLD_MS, easing: 'ease-out', fill: 'forwards'
+        duration: holdMs, easing: 'ease-out', fill: 'forwards'
       });
     }
-    current.timer = setTimeout(() => { if (press.current === current) setPhase('ready'); }, HOLD_MS);
+    current.timer = setTimeout(() => { if (press.current === current) setPhase('ready'); }, holdMs);
   };
   const finish = () => {
     const current = press.current;
     if (!current) return;
-    const ready = performance.now() - current.start >= HOLD_MS;
+    const ready = performance.now() - current.start >= holdMs;
     clearTimeout(current.timer);
     press.current = null;
     latest.current.onEnd?.();

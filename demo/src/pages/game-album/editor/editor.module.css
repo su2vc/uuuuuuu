@@ -231,11 +231,11 @@ body:has(.preview[open]) { overflow: hidden }
 .invalid { color:#a83530;font-size:14px }
 .greeting { margin-top:12px }
 .themes .greeting label { margin:0;flex:none;min-width:4em;font-size:14px }
-.room .greeting button { flex:none;font-size:13px;padding:6px 10px }
 .themeControls { position:fixed;z-index:45;display:flex;gap:3px;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));padding:3px;background:#fffdf7;box-shadow:0 4px 22px #0002;border:1px solid #c8bfaf;border-radius:28px }
 .themeControls button { padding:8px 15px;min-height:44px;border-radius:22px;font-size:14px;white-space:nowrap }
 .themeControls [aria-pressed=true] { background:#eae2fa;color:#674b95 }
 .preview .themeClose { z-index:55 }
+.preview:not([data-view=travel]) :global(.keepsake-music-toggle) { top:max(10px,env(safe-area-inset-top)); right:124px }
 @media(prefers-reduced-motion:no-preference) {
   .themeHeader button span::before,.swatch :global(.fest-gift) { transition:transform .25s }
   .themeCard button:first-child:hover .swatch :global(.fest-gift) { transform:translateY(-3px) rotate(-4deg) }

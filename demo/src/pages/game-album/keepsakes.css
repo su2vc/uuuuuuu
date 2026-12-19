@@ -188,32 +188,3 @@
     transform: translate(var(--release-x),var(--release-y));
   }
 }
-:where(.game-album-page) .keepsake-sound-toggle {
-  position: fixed;
-  right: 22px;
-  top: max(18px,env(safe-area-inset-top));
-  z-index: 9;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: transparent;
-  color: #766581;
-  cursor: pointer;
-}
-:where(.game-album-page) .keepsake-sound-toggle:hover { color: #4f3d60; }
-:where(.game-album-page) .keepsake-sound-toggle.keepsake-music-toggle { right: 72px; }
-:where(.game-album-page) .keepsake-music-toggle[aria-pressed="false"] { color: #a59eaa; }
-:where(.game-album-page) .keepsake-music-toggle[aria-pressed="false"]::after {
-  content: '';
-  position: absolute;
-  width: 22px;
-  height: 1px;
-  background: currentColor;
-  transform: rotate(-45deg);
-}
-@media (max-width: 650px) {
-  :where(.game-album-page) .keepsake-sound-toggle { right: 12px; top: max(12px,env(safe-area-inset-top)); }
-  :where(.game-album-page) .keepsake-sound-toggle.keepsake-music-toggle { right: 62px; }
-}

@@ -1,27 +1,8 @@
-// Original 16-bar melody, 76 BPM. A small score replaces an audio download.
-const beat = 60 / 76;
-const duration = 64 * beat;
-const harmony = [[48, 60, 64, 67], [45, 57, 60, 64], [41, 57, 60, 65], [43, 55, 62, 67]];
-const melody = [
-  [[0, 76], [1.5, 79], [3, 76]], [[.5, 74], [2, 71], [3.25, 67]],
-  [[0, 72], [2, 76]], [[.5, 74], [2, 79], [3, 76]],
-  [[0, 76], [1.5, 81], [2.5, 79]], [[.5, 76], [2, 74], [3, 72]],
-  [[0, 69], [1.5, 72], [3, 76]], [[.5, 74], [2.5, 67]],
-  [[0, 72], [1, 76], [2.5, 79]], [[.5, 76], [2, 72]],
-  [[0, 69], [1.5, 72], [3, 74]], [[.5, 71], [2, 74], [3, 79]],
-  [[0, 76], [2, 79], [3, 76]], [[.5, 72], [2, 69]],
-  [[0, 72], [1.5, 76], [3, 74]], [[0, 71], [2, 67]]
-];
-const score = melody.flatMap((notes, bar) => {
-  const chord = harmony[bar % harmony.length], offset = bar * 4;
-  return [
-    { at: offset, note: chord[0], length: 3.6, volume: .025 },
-    ...[0, 1.5, 2.5].map((at, i) => ({ at: offset + at, note: chord[i + 1], length: 1.4, volume: .022 })),
-    ...notes.map(([at, note]) => ({ at: offset + at, note, length: 1.2, volume: .045 }))
-  ];
-}).sort((a, b) => a.at - b.at);
+import { arrange } from './scores.js';
 
 export function createBackgroundMusic({ getContext, canPlay, onBlocked = () => {} }) {
+  let theme = 'default';
+  let { beat, duration, score } = arrange(theme);
   let enabled = true, entered = false, disposed = false, running = false;
   let context, master, timer, cleanup, generation = 0, position = 0, origin = 0, cursor = 0, cycle = 0;
   const voices = new Set();
@@ -44,11 +25,11 @@ export function createBackgroundMusic({ getContext, canPlay, onBlocked = () => {
   };
   const note = (event, when) => {
     const source = context.createOscillator(), gain = context.createGain();
-    source.type = event.note < 55 ? 'sine' : 'triangle';
+    source.type = event.wave ?? (event.note < 55 ? 'sine' : 'triangle');
     source.frequency.value = 440 * 2 ** ((event.note - 69) / 12);
     const length = event.length * beat;
     gain.gain.setValueAtTime(0, when);
-    gain.gain.linearRampToValueAtTime(event.volume, when + .025);
+    gain.gain.linearRampToValueAtTime(event.volume, when + (event.attack ?? .025));
     gain.gain.exponentialRampToValueAtTime(.0001, when + length);
     source.connect(gain).connect(master);
     voices.add(source);
@@ -76,7 +57,7 @@ export function createBackgroundMusic({ getContext, canPlay, onBlocked = () => {
       if (!context) { enabled = false; onBlocked(); return; }
       const start = () => {
         if (current !== generation || disposed || !enabled || !entered || !canPlay()) return;
-        if (context.state !== 'running') { enabled = false; onBlocked(); return; }
+        if (context.state !== 'running') return;
         clearVoices();
         master ||= context.createGain();
         master.disconnect();
@@ -93,15 +74,29 @@ export function createBackgroundMusic({ getContext, canPlay, onBlocked = () => {
         timer = setInterval(tick, 80);
       };
       // Always enqueue resume, including a fast return while suspend is pending.
-      context.resume().then(start).catch(() => {
-        if (current === generation && !disposed) { enabled = false; onBlocked(); }
+      context.resume().then(start).catch(error => {
+        if (current !== generation || disposed || error.name === 'NotAllowedError' || context.state === 'suspended') return;
+        enabled = false;
+        onBlocked();
       });
     } catch { enabled = false; onBlocked(); }
   };
   return {
     sync,
+    retry() {
+      if (entered && enabled && !running && canPlay()) sync();
+    },
     pause,
-    setEntered(value) { entered = value; sync(); },
+    setEntered(value, id = theme) {
+      if (id !== theme) {
+        pause(true);
+        theme = id;
+        ({ beat, duration, score } = arrange(theme));
+        position = 0;
+      }
+      entered = value;
+      sync();
+    },
     setEnabled(value) { enabled = value; sync(); },
     dispose() { disposed = true; pause(true); master?.disconnect(); }
   };

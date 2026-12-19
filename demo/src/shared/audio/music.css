@@ -1,0 +1,32 @@
+.keepsake-music-toggle {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(22px, env(safe-area-inset-right));
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--fest-ink, #766581);
+}
+.opening ~ .keepsake-music-toggle { z-index: 21; color: var(--fest-front, var(--fest-ink)) }
+.opening-replay + .keepsake-music-toggle { right: calc(max(22px, env(safe-area-inset-right)) + 50px) }
+.travel-header-end .keepsake-music-toggle { position: relative; inset: auto; z-index: auto; color: inherit }
+.keepsake-music-toggle[aria-pressed="false"] { opacity: .72 }
+.keepsake-music-toggle[aria-pressed="false"]::after {
+  content: '';
+  position: absolute;
+  width: 24px;
+  height: 1.5px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+@media (max-width: 650px) {
+  .keepsake-music-toggle { right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)) }
+  .opening-replay + .keepsake-music-toggle { right: calc(max(12px, env(safe-area-inset-right)) + 50px) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .keepsake-music-toggle { transition: opacity .18s, transform .18s }
+  .keepsake-music-toggle:hover { transform: scale(1.08) }
+  .keepsake-music-toggle:active { transform: scale(.93) }
+}

@@ -1,8 +1,8 @@
 export const themes = {
   default: { name: '默认' },
-  christmas: { name: '圣诞', greeting: '圣诞快乐', schedule: { enabled: true, start: '12-15', end: '12-26' } },
-  newYear: { name: '元旦跨年', greeting: '新年快乐', countdown: '01-01', schedule: { enabled: true, start: '12-27', end: '01-03' } },
-  spring: { name: '春节除夕', greeting: '新春快乐', countdown: 'firstNight', schedule: { enabled: true, start: '02-05', end: '02-20' } }
+  christmas: { name: '圣诞', greeting: '圣诞快乐', day: '12-25', schedule: { enabled: true, start: '12-15', end: '12-26' } },
+  newYear: { name: '元旦跨年', greeting: '新年快乐', day: '01-01', schedule: { enabled: true, start: '12-27', end: '01-03' } },
+  spring: { name: '春节除夕', greeting: '新春快乐', day: springFestival, schedule: { enabled: true, start: '02-05', end: '02-20' } }
 };
 export const holidays = Object.keys(themes).filter(id => themes[id].schedule);
 export const defaults = {
@@ -72,16 +72,27 @@ export function resolveTheme(config = defaults, time = Date.now()) {
   }) ?? 'default';
 }
 
-// Seconds remaining in the last minute and the first eight seconds of the new year.
-export function countdown(id, time, schedule = defaults.schedule) {
-  const event = themes[id]?.countdown;
-  if (!event) return null;
-  const d = beijing(time);
-  const seconds = (d.getUTCHours() * 60 + d.getUTCMinutes()) * 60 + d.getUTCSeconds();
-  if (seconds < 86340 && seconds >= 8) return null;
-  const midnight = seconds < 8 ? 0 : 86400;
-  const target = +time + (midnight - seconds) * 1000;
-  const firstNight = event === 'firstNight';
-  const date = beijing(firstNight ? target - 86400000 : target).toISOString().slice(5, 10);
-  return date === (firstNight ? schedule[id].start : event) ? midnight - seconds : null;
+// Greeting dates are independent of the editable season. ICU versions disagree
+// on 2027, so reuse the verified dates from the Hong Kong Observatory table.
+// https://www.hko.gov.hk/sc/天文台网志/109092/
+const springDays = {
+  2025: '01-29', 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13',
+  2030: '02-03', 2031: '01-23', 2032: '02-11', 2033: '01-31', 2034: '02-19'
+};
+
+function springFestival(date) {
+  const known = springDays[date.getUTCFullYear()];
+  if (known) return known;
+  try {
+    const calendar = new Intl.DateTimeFormat('en-u-ca-chinese', { timeZone: 'UTC', month: 'numeric', day: 'numeric' });
+    if (calendar.resolvedOptions().calendar !== 'chinese') return null;
+    const parts = Object.fromEntries(calendar.formatToParts(date).map(p => [p.type, p.value]));
+    return +parts.month === 1 && +parts.day === 1 ? date.toISOString().slice(5, 10) : null;
+  } catch { return null; }
+}
+
+export function isGreetingDay(id, time = Date.now()) {
+  const day = themes[id]?.day;
+  const date = beijing(time);
+  return date.toISOString().slice(5, 10) === (typeof day === 'function' ? day(date) : day);
 }

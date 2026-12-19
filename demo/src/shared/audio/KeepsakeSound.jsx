@@ -1,5 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MusicNotes } from '@phosphor-icons/react';
+import { watchVideoPlayback } from './videoPlayback.js';
+import './music.css';
+import { useTheme } from '../../themes/Theme.jsx';
 import { createKeepsakeAudio } from './keepsakeAudio.js';
 import { createBackgroundMusic } from './backgroundMusic.js';
 
@@ -9,11 +12,13 @@ export const useKeepsakeAudio = () => useContext(AudioContext);
 export function KeepsakeAudioProvider({ children }) {
   const engine = useRef(null), music = useRef(null);
   const [musicEnabled, setMusicEnabled] = useState(true);
-  useEffect(() => {
+  // Initialize before the child ThemeMusic effect requests playback.
+  useLayoutEffect(() => {
     const audio = createKeepsakeAudio();
+    let playingVideo = false;
     const background = createBackgroundMusic({
       getContext: audio.getContext,
-      canPlay: () => !document.hidden && ![...document.querySelectorAll('video')].some(video => !video.paused && !video.ended),
+      canPlay: () => !document.hidden && !playingVideo,
       onBlocked: () => setMusicEnabled(false)
     });
     engine.current = audio;
@@ -22,15 +27,21 @@ export function KeepsakeAudioProvider({ children }) {
       if (document.hidden) { background.pause(true); audio.suspend(); }
       else background.sync();
     };
-    const videoChanges = event => {
-      if (!(event.target instanceof HTMLVideoElement)) return;
+    const stopWatching = watchVideoPlayback(document, playing => {
+      playingVideo = playing;
       background.sync();
+    });
+    // Some browsers leave resume() pending until a trusted gesture.
+    const gestures = ['click', 'keydown', 'touchend', 'input'];
+    const retry = event => {
+      if (event.isTrusted && !event.target.closest?.('.keepsake-music-toggle')) background.retry();
     };
+    for (const event of gestures) document.addEventListener(event, retry, true);
     document.addEventListener('visibilitychange', hide);
-    for (const event of ['play', 'pause', 'ended']) document.addEventListener(event, videoChanges, true);
     return () => {
       document.removeEventListener('visibilitychange', hide);
-      for (const event of ['play', 'pause', 'ended']) document.removeEventListener(event, videoChanges, true);
+      for (const event of gestures) document.removeEventListener(event, retry, true);
+      stopWatching();
       background.dispose();
       audio.dispose();
       engine.current = null;
@@ -43,12 +54,7 @@ export function KeepsakeAudioProvider({ children }) {
     startCharge: duration => engine.current?.startCharge(duration),
     stopEffects: () => engine.current?.stop(),
     play: (effect, strength, notes) => engine.current?.play(effect, strength, notes),
-    openAlbum: () => {
-      // Resume from the opening button's trusted gesture, including on iOS.
-      const context = engine.current?.getContext();
-      if (context?.state === 'suspended') context.resume().catch(() => {});
-    },
-    setEntered: entered => music.current?.setEntered(entered)
+    setEntered: (entered, theme) => music.current?.setEntered(entered, theme)
   }), []);
   const value = useMemo(() => ({
     ...actions,
@@ -61,11 +67,22 @@ export function KeepsakeAudioProvider({ children }) {
   return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;
 }
 
-export function KeepsakeSoundToggle({ entered }) {
+// Only unlocked experiences and their previews mount this component.
+export function ThemeMusic() {
+  const { setEntered } = useKeepsakeAudio();
+  const { id } = useTheme();
+  useEffect(() => {
+    setEntered(true, id);
+    return () => setEntered(false);
+  }, [id, setEntered]);
+  return null;
+}
+
+export function KeepsakeSoundToggle() {
   const audio = useKeepsakeAudio();
-  useEffect(() => { audio.setEntered(entered); }, [entered, audio.setEntered]);
+  if (!audio) return null;
   const musicLabel = audio.musicEnabled ? '暂停背景音乐' : '播放背景音乐';
-  return entered && <button className="keepsake-sound-toggle keepsake-music-toggle" onClick={audio.toggleMusic} aria-label={musicLabel} title={`${musicLabel}，播放视频时自动暂停`} aria-pressed={audio.musicEnabled}>
+  return <button type="button" className="keepsake-music-toggle" onClick={audio.toggleMusic} aria-label={musicLabel} title={`${musicLabel}，播放视频时自动暂停`} aria-pressed={audio.musicEnabled}>
     <MusicNotes size={19} aria-hidden="true" />
   </button>;
 }

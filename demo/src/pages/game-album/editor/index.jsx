@@ -210,9 +210,9 @@ function Desk({ initial }) {
     try { return prepareContent(applyEdit(working, gameId, patch)); }
     catch (error) { select('info'); setFeedback('请检查游戏资料和日期 · ' + error.message); }
   }
-  function showTheme(override, rehearse = false) {
+  function showTheme(override) {
     if (!theme.draft) return;
-    setPreview({ content: prepareContent(content), theme: theme.draft, override, rehearse, tour: true });
+    setPreview({ content: prepareContent(content), theme: theme.draft, override, tour: true });
   }
   function show(birthday = false) {
     if (inTheme) return showTheme();

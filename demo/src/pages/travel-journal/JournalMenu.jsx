@@ -1,3 +1,4 @@
+import { KeepsakeSoundToggle } from '../../shared/audio/KeepsakeSound.jsx';
 import { useRef } from 'react';
 import { CloudCheck, Eye, DotsThree, DownloadSimple, UploadSimple } from '@phosphor-icons/react';
 import { formatBytes } from './usage.js';
@@ -6,7 +7,8 @@ export function JournalMenu({ usage, busy, onExport, onImport }) {
   const input = useRef(null);
   const cloud = Boolean(usage);
   return <div className="travel-header-end">
-    <span className="travel-sync-status">{cloud ? <CloudCheck size={17} /> : <Eye size={17} />}{cloud ? '云端手帐' : '临时预览'}</span>
+    <span className="travel-sync-status" title={cloud ? '云端手帐' : '临时预览'}>{cloud ? <CloudCheck size={17} /> : <Eye size={17} />}{cloud ? '云端手帐' : '临时预览'}</span>
+    <KeepsakeSoundToggle/>
     <details className="travel-backup-menu">
       <summary aria-label="备份与保存选项"><DotsThree size={28} /></summary>
       <div onClick={event => {
