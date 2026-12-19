@@ -1,3 +1,4 @@
+import { useTheme } from '../../themes/Theme.jsx';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { List } from '@phosphor-icons/react';
 import { asset, imageCrossOrigin } from './assets.js';
@@ -16,6 +17,7 @@ export function GameNavigation({
   indexButton,
   navigationControl
 }) {
+  const colors = useTheme().palette.nav ?? navigationColors;
   const [motion, setMotion] = useState({
     position: selected,
     phase: 'idle',
@@ -77,7 +79,7 @@ export function GameNavigation({
       '--scroll-direction': motion.direction
     }}>
       <div className="divider-orange"><div className="navigation-shade" style={{
-          backgroundColor: navigationColors[preview % navigationColors.length]
+          backgroundColor: colors[preview % colors.length]
         }} /></div>
     </div>
     <nav ref={nav} className={`game-nav ${moving ? 'is-browsing' : ''}`} aria-label="游戏时间线" style={{

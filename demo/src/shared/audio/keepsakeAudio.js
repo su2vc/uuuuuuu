@@ -90,7 +90,7 @@ export function createKeepsakeAudio({
       if (context?.state === 'running') play();
       else ready?.then(play);
     },
-    play(effect, strength = 1) {
+    play(effect, strength = 1, chime) {
       if (disposed || !canPlay()) return;
       // A new burst replaces the previous one, so rapid tapping cannot pile up noise.
       stop();
@@ -101,10 +101,11 @@ export function createKeepsakeAudio({
         if (effect === 'box') {
           tone(380, start, .06, .015);
           puff(start + .08, .045, { duration: .38, sweep: true });
-          tone(783.99, start + .32, .35, .02);
+          if (chime) chime.forEach((pitch, i) => tone(pitch, start + .19 + i * .09, .48, .019));
+          else tone(783.99, start + .32, .35, .02);
         } else if (effect === 'key') {
           puff(start, .025, { duration: .025 });
-          tone(520, start, .04, .012);
+          tone(chime?.[0] ?? 520, start, chime ? .16 : .04, .012);
         } else if (effect === 'birthday') {
           puff(start, .065);
           [523.25, 659.25, 783.99, 1046.5].forEach((frequency, i) => tone(frequency, start + .06 + i * .1, .5, .03));

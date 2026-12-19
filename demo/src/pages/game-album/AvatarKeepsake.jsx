@@ -1,3 +1,4 @@
+import { useTheme } from '../../themes/Theme.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from '@phosphor-icons/react';
 import { useSqueezePress } from './useSqueezePress.js';
@@ -5,13 +6,15 @@ import { ReleaseMagic } from './ReleaseMagic.jsx';
 import { asset, imageCrossOrigin } from './assets.js';
 import { useKeepsakeAudio } from '../../shared/audio/KeepsakeSound.jsx';
 
-const colors = ['#edaa48', '#e7c84c', '#ae91d1', '#e9909f', '#82bcb1', '#f5df9a'];
+const defaultColors = ['#edaa48', '#e7c84c', '#ae91d1', '#e9909f', '#82bcb1', '#f5df9a'];
 
 function AvatarBurst({ id, step, onComplete }) {
   useEffect(() => {
     const timer = setTimeout(() => onComplete(id), 2200);
     return () => clearTimeout(timer);
   }, [id, onComplete]);
+  const { palette } = useTheme();
+  const colors = palette.emoji ? [palette.gold, palette.box, palette.ribbon, '#f4b875'] : defaultColors;
   const finale = step === 10;
   const count = finale ? 72 : 4 + step * 4;
   return <span className={`avatar-burst ${finale ? 'is-finale' : ''}`} aria-hidden="true">
@@ -28,7 +31,7 @@ function AvatarBurst({ id, step, onComplete }) {
         '--confetti-delay': `${i % 5 * 22}ms`
       }} />;
     })}
-    {finale && ['🍊', '🎂', '🍊', '🎂'].map((emoji, i) => <span className="avatar-confetti avatar-confetti-emoji" key={`emoji-${i}`} style={{
+    {finale && (palette.emoji ?? ['🍊', '🎂', '🍊', '🎂']).map((emoji, i) => <span className="avatar-confetti avatar-confetti-emoji" key={`emoji-${i}`} style={{
       '--confetti-x': `${40 + i * 66}px`, '--confetti-y': `${18 + i % 2 * 42}px`,
       '--confetti-fall': '145px', '--confetti-spin': `${i % 2 ? 35 : -35}deg`,
       '--confetti-duration': '1900ms', '--confetti-delay': `${i * 55}ms`

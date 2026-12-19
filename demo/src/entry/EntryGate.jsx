@@ -3,9 +3,12 @@ import { ArrowRight } from '@phosphor-icons/react';
 import { entryDecision } from './entryRules.js';
 import { MAX_PASSWORD_LENGTH } from '../app/pageRegistry.js';
 import { useKeepsakeAudio } from '../shared/audio/KeepsakeSound.jsx';
+import { useTheme } from '../themes/Theme.jsx';
+import { Scenery } from '../themes/Season.jsx';
 export function EntryGate({
   onUnlock
 }) {
+  const { palette } = useTheme();
   const audio = useKeepsakeAudio();
   const [password, setPassword] = useState(''),
     [error, setError] = useState(false);
@@ -77,6 +80,7 @@ export function EntryGate({
   return <main className={`entry-gate ${error ? 'entry-error' : ''}`} style={{
     '--entry-offset': (password.length - 4) / 4
   }}>
+    <Scenery/>
     <div className="entry-frames" aria-hidden="true"><span className="entry-frame-motion" ref={el => {
         ambientFrames.current[0] = el;
       }}><span className="entry-frame entry-frame-back" /></span><span className="entry-frame-motion" ref={el => {
@@ -91,7 +95,7 @@ export function EntryGate({
           const next = e.target.value.replace(/\D/g, '').slice(0, MAX_PASSWORD_LENGTH);
           const { inputType, data } = e.nativeEvent;
           const insertion = inputType ? inputType.startsWith('insert') : next.length > password.length;
-          if (insertion && (/\d/.test(data || '') || (next !== password && next.length >= password.length))) audio.play('key');
+          if (insertion && (/\d/.test(data || '') || (next !== password && next.length >= password.length))) audio.play('key', 1, palette.notes);
           setPassword(next);
           setError(false);
         }} aria-invalid={error} aria-describedby="entry-feedback" />

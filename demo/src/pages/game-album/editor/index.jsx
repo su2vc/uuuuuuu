@@ -4,6 +4,7 @@ import { asset } from '../assets.js';
 import { checkEdition, editorUser, loadVideoCatalog, videoApi, videoRequest } from '../videoCatalog.js';
 import { prepareContent } from '../content.js';
 import { Details } from './Fields.jsx';
+import { ThemePanel, useThemeEditor } from './ThemePanel.jsx';
 import { GamePicker } from './GamePicker.jsx';
 import { blankGame, mediaKey } from '../catalogModel.mjs';
 import { applyEdit, gamePatch, draftFor } from './draft.js';
@@ -12,7 +13,7 @@ import s from './editor.module.css';
 
 const two = n => String(n).padStart(2, '0');
 const Preview = lazy(() => import('./Preview.jsx'));
-const tabs = { info: '资料', notes: '笔记', photos: '相片', videos: '视频', settings: '彩蛋' };
+const tabs = { info: '资料', notes: '笔记', photos: '相片', videos: '视频', settings: '彩蛋', theme: '主题' };
 const libraryKey = src => mediaKey(asset(src));
 const titleFromKey = name => name.replace(/(-[a-f0-9-]{36})?\.mp4$/i, '');
 const message = err => err instanceof TypeError ? '连接失败，请检查网络和上传权限' : err.message;
@@ -79,7 +80,11 @@ function Desk({ initial, exit }) {
   const task = useRef(null);
   const picker = useRef(null);
   const patch = gamePatch(base, draft, creating);
-  const dirty = creating ? JSON.stringify(draft) !== JSON.stringify(base) : Object.keys(patch).length > 0;
+  const theme = useThemeEditor(initial.password);
+  const inTheme = section === 'theme';
+  const albumDirty = creating ? JSON.stringify(draft) !== JSON.stringify(base) : Object.keys(patch).length > 0;
+  const dirty = inTheme ? theme.dirty : albumDirty;
+  const pendingEdits = albumDirty || theme.dirty;
   const locked = Boolean(busy);
   const call = (body, signal) => videoRequest(initial.password, body, signal);
   const items = Array.isArray(draft[section]) ? draft[section] : null;
@@ -92,14 +97,14 @@ function Desk({ initial, exit }) {
 
   useEffect(() => () => task.current?.abort(), []);
   useEffect(() => {
-    if (!dirty && !locked) return;
+    if (!pendingEdits && !locked) return;
     const warn = event => { event.preventDefault(); event.returnValue = true; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, locked]);
+  }, [pendingEdits, locked]);
 
   function discardOK() {
-    return !dirty || window.confirm('放弃本次所有未保存的改动？上传的文件仍留在 OSS。');
+    return !albumDirty || window.confirm('放弃当前游戏和彩蛋的改动？上传的文件仍留在 OSS。');
   }
   function select(tab, position = 0) {
     setSection(tab);
@@ -210,11 +215,20 @@ function Desk({ initial, exit }) {
     try { return prepareContent(applyEdit(working, gameId, patch)); }
     catch (error) { select('info'); setFeedback('请检查游戏资料和日期 · ' + error.message); }
   }
+  function showTheme(override, rehearse = false) {
+    if (!theme.draft) return;
+    setPreview({ content: prepareContent(content), theme: theme.draft, override, rehearse, tour: true });
+  }
   function show(birthday = false) {
+    if (inTheme) return showTheme();
     const result = checked();
-    if (result) setPreview({ content: result, birthday });
+    if (result) setPreview({ content: result, birthday, theme: theme.draft ?? undefined });
   }
   function save() {
+    if (inTheme) return perform('保存中', async signal => {
+      await theme.save(signal);
+      setFeedback('主题已保存，刷新网站后生效');
+    });
     if (!checked()) return;
     perform('保存中', async signal => {
       const next = checkEdition(await call({ action: 'saveAlbum', game: gameId, revision, ...patch }, signal));
@@ -231,14 +245,18 @@ function Desk({ initial, exit }) {
   return <div className={s.desk}>
     <header className={s.top}>
       <div><p className={s.label}><FilmStrip size={18}/> GAME ALBUM</p><h1>纪念册编辑室</h1></div>
-      <button disabled={locked} onClick={() => show()}>预览</button>
-      <button disabled={locked} onClick={() => discardOK() && exit()}><SignOut size={19}/>退出</button>
+      <button disabled={locked || (inTheme && !theme.draft)} onClick={() => show()}>预览</button>
+      <button disabled={locked} onClick={() => (!pendingEdits || window.confirm('放弃所有未保存的改动并退出？')) && exit()}><SignOut size={19}/>退出</button>
     </header>
     <nav className={s.tabs} aria-label="编辑内容">
       {Object.entries(tabs).map(([key, name]) => <button key={key} disabled={locked}
         aria-pressed={section === key} onClick={() => select(key)}>{name}
-        {JSON.stringify(base[key]) !== JSON.stringify(draft[key]) && <sup aria-label="已修改">•</sup>}</button>)}
+        {(key === 'theme' ? theme.dirty : JSON.stringify(base[key]) !== JSON.stringify(draft[key])) && <sup aria-label="已修改">•</sup>}</button>)}
     </nav>
+    {inTheme ? <ThemePanel editor={theme} preview={showTheme} locked={locked} update={fields => {
+      theme.setDraft(prev => ({ ...prev, ...fields }));
+      setFeedback('');
+    }}/> : <>
     <section className={s.toolbar}>
       {section === 'settings' ? <><strong>整本纪念册共用</strong>
         <button disabled={locked} onClick={() => show(true)}>播放生日祝福</button></> :
@@ -287,14 +305,15 @@ function Desk({ initial, exit }) {
         {!preview && <Details section={section} value={active} update={update}/>}
       </fieldset> : <div className={s.empty}>还没有{tabs[section]}</div>}
     </div>
+    </>}
     <footer className={s.status}>
       <span role="status">{busy === '上传中' && section === 'videos' ? '上传中 ' + percent + '%' : busy || feedback ||
-        (!videoApi ? '仅预览 · 改动不会保存' : dirty ? '有未保存的改动' : '保存后访客可见')}</span>
+        (!videoApi ? '仅预览 · 改动不会保存' : dirty ? (inTheme ? '仅更新主题' : '有未保存的改动') : '保存后访客可见')}</span>
       {busy === '上传中' ? <button onClick={() => task.current?.abort()}>取消上传</button> :
-        <button className={s.primary} disabled={!dirty || locked || !videoApi} onClick={save}><Check size={18}/>保存并更新</button>}
+        <button className={s.primary} disabled={!dirty || locked || !videoApi || (inTheme && !!theme.error)} onClick={save}><Check size={18}/>保存并更新</button>}
     </footer>
     {preview && <Suspense fallback={<p role="status">载入预览…</p>}>
-      <Preview {...preview} game={gameId} close={() => setPreview(null)}/>
+      <Preview {...preview} game={preview.tour && creating ? lastGame.current : gameId} close={() => setPreview(null)}/>
     </Suspense>}
   </div>;
 }

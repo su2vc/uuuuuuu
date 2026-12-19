@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { countdown, defaults, parseTheme, resolveTheme, springDay } from '../src/themes/rules.js';
+import { readTheme, themeKey } from '../src/themes/store.js';
+import { runAlbum } from '../fc/album-video/catalog.mjs';
+
+const automatic = { ...defaults, auto:true };
+const date = value => Date.parse(value + 'T00:00:00+08:00');
+test('自动模式使用北京时间，跨年首尾均包含，手动模式优先', () => {
+  for (const [time, id] of Object.entries({
+    '2026-12-14':'default','2026-12-15':'christmas','2026-12-26':'christmas',
+    '2026-12-27':'newYear','2027-01-03':'newYear','2027-01-04':'default',
+    '2027-02-04':'default','2027-02-05':'spring','2027-02-20':'spring','2027-02-21':'default'
+  })) {
+    assert.equal(resolveTheme(automatic, date(time)),id);
+    assert.equal(resolveTheme(automatic, date(time)+86399999),id);
+    assert.equal(resolveTheme(defaults,date(time)), 'default');
+    assert.equal(resolveTheme({ ...defaults,manual:'spring' },date(time)), 'spring');
+  }
+  assert.equal(springDay(date('2026-02-16')),0);
+  assert.equal(springDay(date('2028-01-26')),1);
+  assert.equal(springDay(date('2030-02-02')),0);
+});
+test('两次守岁在各自的最后一分钟开始，零点八秒后结束',()=>{
+  for (const [id, midnight] of [['newYear','2027-01-01'],['spring','2027-02-06']]) {
+    for (const n of [-61,-60,-1,0,7,8]) {
+      assert.equal(countdown(id,date(midnight)+n*1000),n < -60 || n >=8 ? null : n===0 ? 0 : -n);
+    }
+  }
+  assert.equal(countdown('newYear',date('2027-02-06')),null);
+});
+test('主题和祝福使用白名单，未知属性不会写入',()=>{
+  assert.deepEqual(parseTheme({...defaults,code:'ignored',greetings:{spring:'  新春  '}}), {...defaults,greetings:{spring:'新春'}});
+  for (const bad of [{auto:'true'},{manual:'constructor'},{manual:'no'},{greetings:null},{greetings:{default:'x'}},{greetings:{newYear:'A'.repeat(37)}}])
+    assert.throws(()=>parseTheme({...defaults,...bad}));
+});
+test('独立发布、自动切换、重新打开和恢复默认，不读取或写入游戏快照', async()=>{
+  let bytes;
+  const oss = {
+    async get(key) {
+      assert.equal(key,themeKey);
+      if (!bytes) throw Object.assign(new Error(),{code:'NoSuchKey'});
+      return {content:bytes};
+    },
+    async put(key,body) { assert.equal(key,themeKey); bytes=body; }
+  };
+  const call = body=>runAlbum(oss,body);
+  const visit = ()=>readTheme(undefined,async(url,options)=>{
+    assert.ok(url.endsWith('/'+themeKey));
+    assert.equal(options.credentials,'omit');
+    return new Response(bytes,{status:bytes ? 200:404});
+  });
+  assert.deepEqual(await visit(),defaults);
+  assert.equal((await call({action:'getTheme'})).version,0);
+  const save=(config,version)=>call({action:'saveTheme',version,config});
+  await assert.rejects(save({...defaults,manual:'x'},0),{status:400});
+  await save(automatic,0);
+  await assert.rejects(save(defaults,0),{status:409});
+  assert.deepEqual(await visit(),automatic);
+  const christmas={...defaults,manual:'christmas',greetings:{christmas:'冬日快乐'}};
+  await save(christmas,1);
+  assert.deepEqual(await visit(),christmas);
+  await save(defaults,2);
+  assert.deepEqual(await visit(),defaults);
+});
+
+test('真实编辑组件渲染四套卡片，预览与选择分离，三套节日共用场景', async () => {
+  const { createServer } = await import('vite');
+  const { createElement: h } = await import('react');
+  const { renderToStaticMarkup: render } = await import('react-dom/server');
+  const vite = await createServer({
+    server: { middlewareMode:true, ws:false, watch:null, warmup:{clientFiles:[]} },
+    optimizeDeps:{ noDiscovery:true,include:[] }
+  });
+  try {
+    const { ThemePanel } = await vite.ssrLoadModule('/src/pages/game-album/editor/ThemePanel.jsx');
+    const { Theme } = await vite.ssrLoadModule('/src/themes/Theme.jsx');
+    const { Scenery } = await vite.ssrLoadModule('/src/themes/Season.jsx');
+    const panel = render(h(ThemePanel,{editor:{ draft:automatic,saved:defaults }}));
+    assert.match(panel,/自动跟随节日/);
+    assert.match(panel,/aria-checked="true"/);
+    assert.equal(panel.match(/aria-label="固定使用/g).length,4);
+    assert.equal(panel.match(/aria-label="预览/g).length,4);
+    assert.equal(panel.match(/aria-label="预演/g).length,2);
+    for (const id of ['default','christmas','newYear','spring']) {
+      const scene = render(h(Theme,{override:id},h(Scenery)));
+      assert.ok(scene.includes('data-season="'+id+'"'));
+      assert.equal(scene.includes('fest-scenery'),id!=='default');
+      assert.equal(scene.match(/<svg/g)?.length ?? 0,id==='default'?0:2);
+    }
+  } finally { await vite.close(); }
+});
+
+test('节日礼盒的缎带跟随盖子，切回默认时隐藏，共用材质只释放一次',async()=>{
+  const THREE = await import('three');
+  const { giftRibbon } = await import('../src/pages/game-album/giftRibbon.js');
+  const { disposeScene } = await import('../src/pages/game-album/disposeScene.js');
+  const root = new THREE.Group(), lid = new THREE.Group();
+  root.add(lid);
+  const material = new THREE.MeshToonMaterial();
+  const show = giftRibbon(root,lid,material);
+  assert.ok(lid.children[0].children.length>=5);
+  show(false);
+  assert.equal(lid.children[0].visible,false);
+  assert.equal(root.children[1].visible,false);
+  show(true);
+  let count = 0;
+  material.addEventListener('dispose',()=>count++);
+  disposeScene(root);
+  assert.equal(count,1);
+});

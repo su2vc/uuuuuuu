@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { EntryGate } from '../entry/EntryGate.jsx';
+import { Entrance, usePublishedTheme } from '../themes/Entrance.jsx';
+import { Theme } from '../themes/Theme.jsx';
 import { ErrorBoundary } from '../shared/components/ErrorBoundary.jsx';
 import { EntryBlocked } from '../entry/EntryBlocked.jsx';
 import { KeepsakeAudioProvider } from '../shared/audio/KeepsakeSound.jsx';
@@ -13,6 +14,7 @@ export function App() {
   const [entry, setEntry] = useState(null);
   const [hash, setHash] = useState(() => window.location.hash);
   const page = activePage(entry, hash);
+  const config = usePublishedTheme(!page || page.id === 'game-album');
   const Page = page && components.get(page.id);
 
   useEffect(() => {
@@ -43,9 +45,11 @@ export function App() {
   };
 
   return <ErrorBoundary><KeepsakeAudioProvider>
-    {!page ? <EntryGate onUnlock={unlock} /> : <ErrorBoundary key={page.id}>
+    {!page ? <Entrance config={config} onUnlock={unlock} /> : <ErrorBoundary key={page.id}>
       {page.blocked ? <EntryBlocked /> : <Suspense fallback={<div className="loading" role="status">…</div>}>
-        <Page entry={entry} />
+        {page.id === 'game-album'
+          ? <Theme config={config}><Page entry={entry}/></Theme>
+          : <Page entry={entry}/>}
       </Suspense>}
     </ErrorBoundary>}
   </KeepsakeAudioProvider></ErrorBoundary>;

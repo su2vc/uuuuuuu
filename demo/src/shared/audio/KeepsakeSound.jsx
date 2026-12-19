@@ -42,7 +42,7 @@ export function KeepsakeAudioProvider({ children }) {
     prepare: () => engine.current?.prepare(),
     startCharge: duration => engine.current?.startCharge(duration),
     stopEffects: () => engine.current?.stop(),
-    play: (effect, strength) => engine.current?.play(effect, strength),
+    play: (effect, strength, notes) => engine.current?.play(effect, strength, notes),
     openAlbum: () => {
       // Resume from the opening button's trusted gesture, including on iOS.
       const context = engine.current?.getContext();

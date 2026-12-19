@@ -1,3 +1,4 @@
+import { handleTheme } from './themes.mjs';
 import { ClientError, commit, current, readSnapshot } from './versions.mjs';
 import { mergeCatalog, isClip, newGameId, blankGame } from '../../src/pages/game-album/catalogModel.mjs';
 import { groupMemories, validateContent } from '../../src/pages/game-album/content.js';
@@ -206,6 +207,7 @@ export async function run(oss, seed, body, journalKey = Buffer.from(process.env.
 // private editor journal into a visitor response, even on first deployment.
 export async function runAlbum(oss, body, uploadGames) {
   const { action, game } = body;
+  if (action === 'getTheme' || action === 'saveTheme') return handleTheme(oss, body);
   if (action === 'read' || action === 'save') {
     throw new ClientError('编辑室版本已更新，请刷新页面后重新登录', 409);
   }

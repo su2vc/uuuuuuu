@@ -196,3 +196,58 @@ body:has(.preview[open]) { overflow: hidden }
   .menu { animation: none }
   .trigger svg { transition: none }
 }
+
+.themes { padding:0; margin:16px 0 0; border:0; min-width:0 }
+.themeHeader,.themeName,.themeBottom dl div,.greeting { display:flex;align-items:center;justify-content:space-between;gap:10px }
+.themeHeader { margin:0 0 14px;flex-wrap:wrap }
+.themeHeader button[role=switch] { padding:0 2px;gap:10px;font-weight:600;background:none;border:0 }
+.themeHeader button span { background:#c9c6c1;width:40px;border-radius:15px;padding:3px }
+.themeHeader button span::before { content:'';display:block;width:17px;height:17px;border-radius:50%;background:white;box-shadow:0 1px 4px #453d5052 }
+.themeHeader [aria-checked=true] span { background:#71569a }
+.themeHeader [aria-checked=true] span::before { transform:translateX(17px) }
+.themeGrid,.themeBottom { display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr)) }
+.themeCard { border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fffefa;position:relative }
+.themeCard[data-active=true] { border-color:#8b70b8;box-shadow:0 0 0 2px #9881be,0 6px 16px #51376616 }
+.themeCard button:first-child { display:block; padding:0; border:none; width:100%;border-radius:0 }
+.themeCard button:first-child:focus-visible { outline-offset:-4px }
+.themeName { padding:14px;font-weight:700;justify-content:start;gap:6px;min-height:54px }
+.themeName svg { color:#76509c }
+.room .themeCard .look { position:absolute;bottom:5px;right:6px;border:none;padding:5px 8px;font-size:13px; color:#68597c;background:transparent }
+.swatch { display:grid;place-items:center;position:relative;aspect-ratio:1.55;background:radial-gradient(ellipse at 50% 80%,#ffffff38,transparent 73%),var(--fest-sky);color:var(--fest-gold);overflow:hidden }
+.swatch :global(.fest-art) { width:37% }
+.swatch :global(.fest-gift) { width:56%;position:relative }
+.themeBottom { grid-template-columns:1fr 1.4fr;margin-top:20px }
+.themeBottom dl { margin:12px 0 0;font-variant-numeric:tabular-nums }
+.themeBottom dl div { padding:11px 0;border-bottom:1px dashed var(--line) }
+.themeBottom dl div:last-child { border:none }
+.themeBottom dl div[data-active=true] { color:#75539c;font-weight:700 }
+.themeBottom dd { margin:0 }
+.greeting { margin-top:12px }
+.themes .greeting label { margin:0;flex:none;min-width:4em;font-size:14px }
+.room .greeting button { flex:none;font-size:13px;padding:6px 10px }
+.themeControls { position:fixed;z-index:45;display:flex;gap:3px;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));padding:3px;background:#fffdf7;box-shadow:0 4px 22px #0002;border:1px solid #c8bfaf;border-radius:28px }
+.themeControls button { padding:8px 15px;min-height:44px;border-radius:22px;font-size:14px;white-space:nowrap }
+.themeControls [aria-pressed=true] { background:#eae2fa;color:#674b95 }
+.preview .themeClose { z-index:55 }
+@media(prefers-reduced-motion:no-preference) {
+  .themeHeader button span::before,.swatch :global(.fest-gift) { transition:transform .25s }
+  .themeCard button:first-child:hover .swatch :global(.fest-gift) { transform:translateY(-3px) rotate(-4deg) }
+}
+@media(max-width:900px) {
+  .themeGrid { grid-template-columns:repeat(2,minmax(0,1fr));gap:12px }
+  .themeBottom { grid-template-columns:1fr }
+}
+@media(max-width:520px) {
+  .room .themeCard .look { position:static;width:100%;border-top:1px solid #eee9e5;border-radius:0 }
+  .themeName { padding:9px 12px;min-height:40px;justify-content:space-between;font-size:14px }
+  .themeHeader { font-size:13px }
+  .greeting { flex-wrap:wrap;gap:6px }
+  .greeting input { flex:1 1 100px }
+  .themeBottom { gap:10px }
+  .themeControls { bottom:6px }
+}
+@media(max-height:520px) {
+  .themeControls { left:8px;transform:none;bottom:6px }
+  .themeControls button { padding:6px 9px }
+  .preview:has(.themeControls) :global(.opening-enter) { top:70% }
+}

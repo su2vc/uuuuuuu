@@ -1,3 +1,4 @@
+import { giftRibbon } from './giftRibbon.js';
 import * as THREE from 'three';
 import { configureOpeningCamera } from './openingCamera.js';
 import { createVisibleFrameLoop } from './visibleFrameLoop.js';
@@ -43,7 +44,8 @@ export function createOpeningScene(el, pointer, {
     const camera = new THREE.PerspectiveCamera(32, 1, .1, 100);
     camera.position.set(5, 3.8, 8);
     camera.lookAt(0, .7, 0);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bcd8, 2.5));
+    const ambient = new THREE.HemisphereLight(0xffffff, 0xc4bcd8, 2.5);
+    scene.add(ambient);
     const light = new THREE.DirectionalLight(0xffffff, 3);
     light.position.set(-3, 7, 5);
     light.castShadow = true;
@@ -61,16 +63,16 @@ export function createOpeningScene(el, pointer, {
       transparent: true,
       opacity: .65
     });
-    const lilac = new THREE.MeshToonMaterial({
+    const paper = new THREE.MeshToonMaterial({
         color: 0xb5a5d4
       }),
       inner = new THREE.MeshToonMaterial({
         color: 0xffedc5
       }),
-      lime = new THREE.MeshToonMaterial({
+      ribbon = new THREE.MeshToonMaterial({
         color: 0xd2df89
       });
-    function slab(parent, w, h, d, x, y, z, mat = lilac) {
+    function slab(parent, w, h, d, x, y, z, mat = paper) {
       const geo = new THREE.BoxGeometry(w, h, d);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x, y, z);
@@ -94,7 +96,7 @@ export function createOpeningScene(el, pointer, {
     root.add(hinge);
     slab(hinge, 3.48, .22, 2.25, 0, .08, 1.075);
     slab(hinge, 3.28, .025, 2.05, 0, -.045, 1.075, inner);
-    slab(hinge, .42, .36, .055, 0, -.12, 2.22, lime);
+    slab(hinge, .42, .36, .055, 0, -.12, 2.22, ribbon);
     const photos = [];
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
@@ -120,7 +122,19 @@ export function createOpeningScene(el, pointer, {
       photos.push(photo);
     });
     const hitTargets = [];
-    root.traverse(object => { if (object.isMesh) hitTargets.push(object); });
+
+    // Keep the same renderer, textures and opening animation when a theme arrives.
+    let decorate;
+    const setPalette = palette => {
+      paper.color.set(palette.box);
+      ribbon.color.set(palette.ribbon);
+      outline.color.set(palette.outline);
+      ambient.groundColor.set(palette.light);
+      if (palette.nav && !decorate) decorate = giftRibbon(root, hinge, ribbon);
+      decorate?.(Boolean(palette.nav));
+      hitTargets.length = 0;
+      root.traverseVisible(object => { if (object.isMesh) hitTargets.push(object); });
+    };
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({
       opacity: .11
     }));
@@ -181,6 +195,7 @@ export function createOpeningScene(el, pointer, {
       renderer.render(scene, camera);
     });
     return {
+      setPalette,
       hitBox(x, y) {
         const rect = renderer.domElement.getBoundingClientRect();
         point.set(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height);
