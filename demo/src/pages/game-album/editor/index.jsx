@@ -46,7 +46,10 @@ export default function AlbumEditor() {
       <form className={s.login} onSubmit={enter}>
         <p className={s.label}><FilmStrip size={21} /> GAME ALBUM</p>
         <h1>纪念册编辑室</h1>
-        {videoApi ? <label>管理密码<input hidden readOnly name="username" autoComplete="username" value={editorUser}/><input maxLength={128} required name="password" type="password" autoComplete="current-password" /></label>
+        {videoApi ? <label>管理密码
+          <input hidden readOnly name="username" autoComplete="username" value={editorUser}/>
+          <input autoFocus maxLength={128} required name="password" type="password" autoComplete="current-password" />
+        </label>
           : <p>云端编辑尚未连接，可以先试改内容。预览中的改动不会保存。</p>}
         <button className={s.primary} disabled={pending}>{pending ? '读取中…' : videoApi ? '进入编辑室' : '试用编辑室'}</button>
         {feedback && <p role="alert">{feedback}</p>}
