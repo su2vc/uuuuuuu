@@ -7,9 +7,23 @@ import { formatTravelDates } from './records.js';
 
 export { RecordEditor } from './RecordEditor.jsx';
 
+function isBackdrop(event) {
+  if (event.target !== event.currentTarget) return false;
+  const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect();
+  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+}
+
 export function TravelList({ records, onSelect, onClose, onAdd }) {
   const close = useRef(null), dialog = useModalDialog(close);
-  return <dialog className="travel-dialog travel-list-dialog" ref={dialog} onCancel={event => { event.preventDefault(); onClose(); }}>
+  const pressedOutside = useRef(false);
+  return <dialog className="travel-dialog travel-list-dialog" ref={dialog}
+    onCancel={event => { event.preventDefault(); onClose(); }}
+    onPointerDown={event => { pressedOutside.current = isBackdrop(event); }}
+    onPointerCancel={() => { pressedOutside.current = false; }}
+    onClick={event => {
+      if (pressedOutside.current && isBackdrop(event)) onClose();
+      pressedOutside.current = false;
+    }}>
     <header className="travel-dialog-header"><div><span className="travel-eyebrow">每一段路，都算数</span><h2>我的旅程</h2></div><button ref={close} className="travel-icon-button" onClick={onClose} aria-label="关闭旅程列表"><X size={22} /></button></header>
     <div className="travel-list-rows">{records.map(record => <button className="travel-list-row" key={record.id} onClick={() => onSelect(record.id)}>
       {record.photos[0] ? <TravelImage src={record.photos[0].displaySrc} alt="" /> : <span className="travel-list-image"><MapPin size={28} /></span>}
