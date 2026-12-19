@@ -18,7 +18,7 @@ import { regionContainsPoint, regionLevelLabel, sameCity } from './regions.js';
 import { usePhotoURLs } from './usePhotoURLs.js';
 import { RecordEditor, TravelList, PhotoViewer } from './TravelDialogs.jsx';
 
-export default function JournalWorkspace({ cloud, initialRows, onLock }) {
+export default function JournalWorkspace({ cloud, initialRows }) {
   const { id: season } = useTheme();
   const boundaries = useMemo(() => createBoundaryService({ catalog, baseURL: asset('pages/travel-journal/boundaries/') }), []);
   const [selectedId, setSelectedId] = useState(initialRows?.[0]?.id || '');
@@ -320,7 +320,7 @@ export default function JournalWorkspace({ cloud, initialRows, onLock }) {
           <Images size={21} weight="duotone" />旅行回忆
         </button>
       </nav>
-      <JournalMenu usage={usage} busy={backupBusy} onExport={exportBackup} onImport={restore} onLock={onLock} />
+      <JournalMenu usage={usage} busy={backupBusy} onExport={exportBackup} onImport={restore} />
     </header>
 
     <div className="travel-workspace">

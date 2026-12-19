@@ -84,6 +84,7 @@
 .entry-gate[data-typing=true] .entry-form::before { transform:translate(-1%,2%) rotate(-3deg) }
 .entry-gate[data-typing=true] .entry-print { transform:rotate(0) }
 .entry-input-row {
+  --submit-size:44px;
   display:flex;
   align-items:center;
   background:#fffdf8;
@@ -96,8 +97,8 @@
   transition:box-shadow .24s,border-color .24s;
 }
 .entry-input-row:focus-within { border-color:var(--button); box-shadow:0 5px 0 var(--sheet),0 10px 24px #48252220 }
-.entry-input-row > svg { margin:0 11px;flex:none }
 .entry-form input {
+  --dot-spacing:.3em;
   display:block;
   flex:1;
   width:100%;
@@ -109,9 +110,9 @@
   text-align:center;
   font-family:"Courier New",monospace;
   font-size:24px;
-  letter-spacing:.3em;
+  letter-spacing:var(--dot-spacing);
   -webkit-text-security:disc;
-  padding:0 0 0 .3em;
+  padding:0 0 0 calc(var(--submit-size) + var(--dot-spacing));
   color:var(--fest-ink);
   caret-color:var(--button);
 }
@@ -119,8 +120,8 @@
 .entry-submit {
   display:grid;
   place-items:center;
-  flex:0 0 44px;
-  height:44px;
+  flex:0 0 var(--submit-size);
+  height:var(--submit-size);
   border-radius:50%;
   background:var(--button);
   color:white;
@@ -148,7 +149,7 @@
 @media (max-width:600px),(max-height:540px) {
   .entry-form { width:min(420px,82vw,max(270px,70svh)) }
   .entry-input-row { padding:7px;margin-inline:2% }
-  .entry-form input { height:44px;font-size:19px;letter-spacing:.17em }
+  .entry-form input { height:44px;font-size:19px;--dot-spacing:.17em }
 }
 @media (forced-colors:active) {
   .entry-form input { caret-color:auto }

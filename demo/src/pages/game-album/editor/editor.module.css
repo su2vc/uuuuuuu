@@ -225,14 +225,9 @@ body:has(.preview[open]) { overflow: hidden }
 .room .dateRow label { display:flex;min-height:44px;gap:7px;margin:0;font-size:14px;cursor:pointer }
 .room .dateRow input[type=checkbox] { accent-color:#785ca3;min-height:0;width:17px;height:17px;margin:0;cursor:pointer }
 .dateRow fieldset { border:0;padding:0;margin:0;min-width:0;font-size:13px;color:#746484 }
-.monthDay,.dateRow select { background:#fffefa;border:1px solid var(--line);border-radius:9px }
-.monthDay { gap:0 }
-.dateRow select { height:44px;font-size:14px;color:var(--ink);font-family:inherit;padding:0 4px;cursor:pointer }
-.monthDay select { border:0;background:transparent;padding:0 2px }
+.monthDay { gap:0;background:#fffefa;border:1px solid var(--line);border-radius:9px }
+.monthDay select { height:44px;font-size:14px;color:var(--ink);font-family:inherit;cursor:pointer;border:0;background:transparent;padding:0 2px }
 .dateRow select:disabled { opacity:.55;cursor:default }
-.dateRow small { color:#756784;font-size:12px;font-weight:500 }
-.room .dateRow .lunar { width:100%;font-size:13px;font-weight:500;min-height:36px;flex-wrap:wrap }
-.dateRow .lunar small { margin-left:auto }
 .invalid { color:#a83530;font-size:14px }
 .greeting { margin-top:12px }
 .themes .greeting label { margin:0;flex:none;min-width:4em;font-size:14px }
@@ -256,8 +251,9 @@ body:has(.preview[open]) { overflow: hidden }
   .greeting { flex-wrap:wrap;gap:6px }
   .greeting input { flex:1 1 100px }
   .themeBottom { gap:10px }
-  .dateRow fieldset { width:100%;justify-content:space-between;gap:3px }
-  .monthDay select { padding:0;font-size:13px }
+  .dateRow fieldset { width:100%;gap:clamp(3px,2vw,10px) }
+  .monthDay { flex:1;min-width:0 }
+  .monthDay select { flex:1;min-width:0;text-align:center;padding:0;font-size:13px }
   .themeControls button { padding:6px 9px }
   .themeControls { bottom:6px }
 }
@@ -271,12 +267,4 @@ body:has(.preview[open]) { overflow: hidden }
 @media (max-width:980px) {
   .preview[data-view=travel] :global(.travel-header) { padding-right:18px }
   .preview[data-view=travel] .themeClose { top:auto;bottom:76px;right:10px }
-}
-@media(max-width:520px) {
-  .dateRow > small { order:-1 }
-  .dateRow > label:first-child { order:-2 }
-  .dateRow fieldset { gap:10px;justify-content:center }
-  .dateRow fieldset > select { flex:1;text-align:center }
-  .monthDay { flex:1 }
-  .monthDay select { flex:1;text-align:center }
 }

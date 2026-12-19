@@ -14,7 +14,7 @@ export function basicHeader(password) {
 export async function videoRequest(password, payload, signal) {
   if (!videoApi.startsWith('https://') || !password) throw new Error('请登录云端编辑室');
   const response = await postFunction(videoApi, payload, { signal, authorization: basicHeader(password) });
-  if (response.status === 401 || response.status === 403) throw new Error('管理密码不正确或没有访问权限');
+  if (response.status === 401 || response.status === 403) throw Object.assign(new Error('管理密码不正确或没有访问权限'), { status: response.status });
   const data = await response.json().catch(() => { throw new Error('编辑服务暂时无法访问'); });
   if (!response.ok) throw Object.assign(new Error(data.error || '编辑服务暂时无法访问'), { status: response.status });
   return data;

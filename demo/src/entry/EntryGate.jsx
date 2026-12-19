@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, LockKey } from '@phosphor-icons/react';
+import { ArrowRight } from '@phosphor-icons/react';
 import { entryDecision } from './entryRules.js';
 import { MAX_PASSWORD_LENGTH } from '../app/pageRegistry.js';
 import { useKeepsakeAudio } from '../shared/audio/KeepsakeSound.jsx';
@@ -38,7 +38,6 @@ export function EntryGate({
         <span className="entry-tape"/>
       </div>
       <div className="entry-input-row">
-        <LockKey size={22} aria-hidden="true"/>
         <input ref={input} id="entry-password" aria-label="密码" type="password" inputMode="numeric" enterKeyHint="go" autoComplete="off" maxLength={MAX_PASSWORD_LENGTH} value={password} onChange={e => {
           const next = e.target.value.replace(/\D/g, '').slice(0, MAX_PASSWORD_LENGTH);
           const { inputType, data } = e.nativeEvent;

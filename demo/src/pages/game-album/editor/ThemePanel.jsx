@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Eye, Play, CalendarDots } from '@phosphor-icons/react';
-import { defaults, parseTheme, themes, holidays, daysPerMonth, springDates, lunarOverlap } from '../../../themes/rules.js';
+import { defaults, parseTheme, themes, holidays, daysPerMonth } from '../../../themes/rules.js';
 import { useToday } from '../../../themes/Theme.jsx';
 import { rememberTheme } from '../../../themes/usePublishedTheme.js';
 import { readTheme } from '../../../themes/store.js';
@@ -21,7 +21,11 @@ export function useThemeEditor(password) {
     setSaved(null);
     setError('');
     videoRequest(password, { action: 'getTheme' }, controller.signal).then(data => {
-      if (!controller.signal.aborted) { setDraft(parseTheme(data)); setSaved(data); }
+      if (!controller.signal.aborted) {
+        const config = parseTheme(data);
+        setDraft(config);
+        setSaved({ ...config, version: data.version });
+      }
     }).catch(async () => {
       // Older FC versions can still display previews. Never pretend that a local change was published.
       if (controller.signal.aborted) return;
@@ -83,19 +87,15 @@ export function ThemePanel({ editor, update, preview, locked }) {
           <label htmlFor={'message-'+id}>{t.name}</label>
           <input id={'message-'+id} maxLength={36} placeholder={t.greeting} value={draft.greetings[id] ?? ''}
             onChange={e=>update({greetings:{...draft.greetings,[id]:e.target.value}})}/>
-          {id!=='christmas' && <button aria-label={'预演'+t.name+'倒计时'} onClick={()=>preview(id,true)}><Play size={14}/>倒计时</button>}
+          {t.countdown && <button aria-label={'预演'+t.name+'倒计时'} onClick={()=>preview(id,true)}><Play size={14}/>倒计时</button>}
         </div>)}
       </div>
     </div>
   </fieldset>;
 }
 
-const lunarDays = ['除夕','初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五'];
 const two = n => String(n).padStart(2,'0');
-function DateField({ label, value, lunar, change }) {
-  if (lunar) return <select aria-label={label} value={value} onChange={e=>change(+e.target.value)}>
-    {lunarDays.map((day,i)=><option key={day} value={i}>{day}</option>)}
-  </select>;
+function DateField({ label, value, change }) {
   const [month, day] = value.split('-').map(Number);
   return <span className={s.monthDay}>
     <select aria-label={label+'月份'} value={month} onChange={e=>{
@@ -111,9 +111,6 @@ function DateField({ label, value, lunar, change }) {
 }
 
 function Schedule({ schedule, invalid, update }) {
-  const spring = schedule.spring;
-  const dates = spring.lunar ? springDates(spring.start <= spring.end ? spring : defaults.schedule.spring) : null;
-  const other = lunarOverlap(schedule, dates);
   return <div className={s.paper}>
     <div className={s.scheduleHeading}>
       <p className={s.label}><CalendarDots size={18}/>每年 · 北京时间</p>
@@ -125,21 +122,12 @@ function Schedule({ schedule, invalid, update }) {
       return <div key={id} className={s.dateRow}>
         <label><input type="checkbox" checked={rule.enabled} onChange={e=>patch({enabled:e.target.checked})}/>{name}</label>
         <fieldset disabled={!rule.enabled} aria-label={name+'时间范围'}>
-          <DateField label={name+'开始'} value={rule.start} lunar={rule.lunar} change={start=>patch({start})}/>
+          <DateField label={name+'开始'} value={rule.start} change={start=>patch({start})}/>
           <span>至</span>
-          <DateField label={name+'结束'} value={rule.end} lunar={rule.lunar} change={end=>patch({end})}/>
+          <DateField label={name+'结束'} value={rule.end} change={end=>patch({end})}/>
         </fieldset>
-        {id==='spring' && <label className={s.lunar}>
-          <input type="checkbox" checked={!!rule.lunar} onChange={e=>{
-            const {start,end} = dates || {start:'02-01',end:'02-15'};
-            update({...schedule,spring:e.target.checked ? {...defaults.schedule.spring,enabled:rule.enabled}
-              : {enabled:rule.enabled,start,end}});
-          }}/>跟随农历{dates && <small>{dates.year} 年 {dates.start.replace('-','.')} – {dates.end.replace('-','.')}</small>}
-        </label>}
-        {!rule.lunar && rule.start>rule.end && <small>跨年</small>}
       </div>;
     })}
-    {invalid ? <p className={s.invalid} role="alert">{invalid}</p>
-      : other && <p role="status">{dates.year} 年与{themes[other].name}重叠，重叠日优先使用春节主题。</p>}
+    {invalid && <p className={s.invalid} role="alert">{invalid}</p>}
   </div>;
 }

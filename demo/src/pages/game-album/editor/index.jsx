@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FilmStrip, ArrowUp, ArrowDown, UploadSimple, Trash, SignOut, CloudArrowDown, Check } from '@phosphor-icons/react';
+import { managementCache } from '../../../shared/managementSession.js';
+import { useManagementLogin } from '../../../shared/hooks/useManagementLogin.js';
 import { asset } from '../assets.js';
 import { checkEdition, editorUser, loadVideoCatalog, videoApi, videoRequest } from '../videoCatalog.js';
 import { prepareContent } from '../content.js';
@@ -18,33 +20,26 @@ const libraryKey = src => mediaKey(asset(src));
 const titleFromKey = name => name.replace(/(-[a-f0-9-]{36})?\.mp4$/i, '');
 const message = err => err instanceof TypeError ? '连接失败，请检查网络和上传权限' : err.message;
 
+const editorCache = managementCache(videoApi, editorUser);
+async function openEditor(password, signal) {
+  const catalog = await loadVideoCatalog(asset('content.json'), password, signal);
+  return { ...catalog, password };
+}
+
+function exitEditor() {
+  void editorCache?.forget();
+  window.location.replace('#/');
+}
+
 export default function AlbumEditor() {
-  const [session, setSession] = useState(null);
-  const [feedback, setFeedback] = useState('');
-  const [pending, setPending] = useState(false);
-  const login = useRef(null);
-  useEffect(() => () => login.current?.abort(), []);
+  const { session, restoring, pending, error, submit } = useManagementLogin(editorCache, openEditor);
+  if (restoring) return <main className={s.room}><p className="loading" role="status">读取中…</p></main>;
   if (!videoApi && !import.meta.env.DEV) return <main className={s.room}>
     <div className={s.login}><h1>纪念册编辑室</h1><p>云端编辑尚未连接。</p><a href="#/">返回入口</a></div>
   </main>;
-  async function enter(event) {
-    event.preventDefault();
-    const password = new FormData(event.currentTarget).get('password');
-    if (videoApi && !password) return;
-    const controller = new AbortController();
-    login.current = controller;
-    setPending(true);
-    setFeedback('');
-    try {
-      const catalog = await loadVideoCatalog(asset('content.json'), password, controller.signal);
-      setSession({ ...catalog, password });
-    } catch (error) {
-      if (!controller.signal.aborted) setFeedback(message(error));
-    } finally { setPending(false); }
-  }
   return <main className={s.room}>
-    {session ? <Desk initial={session} exit={() => setSession(null)} /> :
-      <form className={s.login} onSubmit={enter}>
+    {session ? <Desk initial={session} /> :
+      <form className={s.login} onSubmit={submit}>
         <p className={s.label}><FilmStrip size={21} /> GAME ALBUM</p>
         <h1>纪念册编辑室</h1>
         {videoApi ? <label>管理密码
@@ -53,13 +48,13 @@ export default function AlbumEditor() {
         </label>
           : <p>云端编辑尚未连接，可以先试改内容。预览中的改动不会保存。</p>}
         <button className={s.primary} disabled={pending}>{pending ? '读取中…' : videoApi ? '进入编辑室' : '试用编辑室'}</button>
-        {feedback && <p role="alert">{feedback}</p>}
+        {error && <p role="alert">{message(error)}</p>}
         <a href="#/">返回入口</a>
       </form>}
   </main>;
 }
 
-function Desk({ initial, exit }) {
+function Desk({ initial }) {
   const [content, setContent] = useState(initial.content);
   const [revision, setRevision] = useState(initial.revision);
   const [gameId, setGameId] = useState(content.games[0].id);
@@ -246,7 +241,7 @@ function Desk({ initial, exit }) {
     <header className={s.top}>
       <div><p className={s.label}><FilmStrip size={18}/> GAME ALBUM</p><h1>纪念册编辑室</h1></div>
       <button disabled={locked || (inTheme && !theme.draft)} onClick={() => show()}>预览</button>
-      <button disabled={locked} onClick={() => (!pendingEdits || window.confirm('放弃所有未保存的改动并退出？')) && exit()}><SignOut size={19}/>退出</button>
+      <button disabled={locked} onClick={() => (!pendingEdits || window.confirm('放弃所有未保存的改动并退出？')) && exitEditor()}><SignOut size={19}/>退出</button>
     </header>
     <nav className={s.tabs} aria-label="编辑内容">
       {Object.entries(tabs).map(([key, name]) => <button key={key} disabled={locked}

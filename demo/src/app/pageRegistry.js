@@ -42,7 +42,7 @@ export const pages = createPageRegistry([
   {
     id: 'travel-journal',
     title: '旅行手帐',
-    password: '0101',
+    password: '1225',
     load: () => import('../pages/travel-journal/index.jsx'),
   },
 ]);

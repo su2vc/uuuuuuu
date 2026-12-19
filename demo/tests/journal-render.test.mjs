@@ -30,7 +30,7 @@ test('the journal shows storage usage only in its private cloud session', async 
     assert.doesNotMatch(local, /2006.01.01|示例记录/);
     assert.doesNotMatch(local, /锁定手帐|公网流量/);
     const online = render({ usage: () => ({ bytes: 1024 ** 2, files: 1 }) });
-    assert.match(online, /锁定手帐/);
+    assert.doesNotMatch(online, /锁定手帐/);
     assert.match(online, /选择旅行地点/);
     assert.match(online, /travel-map-outline/);
     assert.match(online, /1\.0 MiB/);

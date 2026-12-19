@@ -17,8 +17,8 @@ const catalog = JSON.parse(await readFile(new URL('../public/pages/travel-journa
 const bundledCities = JSON.parse(await readFile(new URL('../public/pages/travel-journal/boundaries/countries/THA.json', import.meta.url), 'utf8')).features.map(feature => areaFromFeature(feature, catalog));
 
 test('travel password opens a separate page and album entry remains intact', () => {
-  assert.deepEqual(entryDecision('0101'), { granted: true, pageId: 'travel-journal' });
-  for (const password of ['101', '2026']) {
+  assert.deepEqual(entryDecision('1225'), { granted: true, pageId: 'travel-journal' });
+  for (const password of ['0101', '101', '2026']) {
     assert.deepEqual(entryDecision(password), { granted: false, pageId: null });
   }
   assert.deepEqual(entryDecision('1020'), { granted: true, pageId: 'game-album' });

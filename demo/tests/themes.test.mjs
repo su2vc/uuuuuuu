@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countdown, defaults, parseTheme, resolveTheme, springDay } from '../src/themes/rules.js';
+import { countdown, defaults, parseTheme, resolveTheme, holidays } from '../src/themes/rules.js';
 import { readTheme, themeKey } from '../src/themes/store.js';
 import { runAlbum } from '../fc/album-video/catalog.mjs';
 
@@ -17,9 +17,8 @@ test('自动模式使用北京时间，跨年首尾均包含，手动模式优�
     assert.equal(resolveTheme(defaults,date(time)), 'default');
     assert.equal(resolveTheme({ ...defaults,manual:'spring' },date(time)), 'spring');
   }
-  assert.equal(springDay(date('2026-02-16')),0);
-  assert.equal(springDay(date('2028-01-26')),1);
-  assert.equal(springDay(date('2030-02-02')),0);
+  assert.equal(resolveTheme(automatic,date('2028-01-26')),'default');
+  assert.equal(resolveTheme(automatic,date('2028-02-05')),'spring');
 });
 test('两次守岁在各自的最后一分钟开始，零点八秒后结束',()=>{
   for (const [id, midnight] of [['newYear','2027-01-01'],['spring','2027-02-06']]) {
@@ -28,6 +27,9 @@ test('两次守岁在各自的最后一分钟开始，零点八秒后结束',()=
     }
   }
   assert.equal(countdown('newYear',date('2027-02-06')),null);
+  const dates = {spring:{enabled:true,start:'01-25',end:'02-12'}};
+  assert.equal(countdown('spring',date('2028-01-26')-1000,dates),1);
+  assert.equal(countdown('spring',date('2028-02-06'),dates),null);
 });
 test('主题和祝福使用白名单，未知属性不会写入',()=>{
   assert.deepEqual(parseTheme({...defaults,code:'ignored',greetings:{spring:'  新春  '}}), {...defaults,greetings:{spring:'新春'}});
@@ -80,7 +82,10 @@ test('真实编辑组件渲染四套卡片，预览与选择分离，三套节�
     assert.match(panel,/自动跟随节日/);
     assert.match(panel,/圣诞开始月份/);
     assert.match(panel,/恢复默认时间/);
-    assert.match(panel,/跟随农历/);
+    assert.doesNotMatch(panel,/跟随农历|>跨年<|>初一</);
+    assert.equal(panel.match(/<select /g).length,holidays.length * 4);
+    assert.match(panel,/春节除夕开始月份/);
+    assert.match(panel,/春节除夕结束日期/);
     const { EntryGate } = await vite.ssrLoadModule('/src/entry/EntryGate.jsx');
     const covers = new Set();
     const { JournalGate } = await vite.ssrLoadModule('/src/pages/travel-journal/JournalGate.jsx');
@@ -102,6 +107,7 @@ test('真实编辑组件渲染四套卡片，预览与选择分离，三套节�
       const scene = render(h(Theme,{override:id},h(Scenery)));
       assert.ok(scene.includes('data-season="'+id+'"'));
       assert.equal(scene.includes('fest-scenery'),id!=='default');
+      assert.equal(scene.match(/<i /g)?.length ?? 0,id==='christmas' ? 48 : id==='default' ? 0 : 32);
       assert.equal(scene.match(/<svg/g)?.length ?? 0,id==='default'?0:2);
     }
     assert.equal(covers.size,4);
@@ -144,18 +150,17 @@ test('旧配置沿用默认时间，跨年、单日和关闭日期规则按北�
   assert.equal(resolveTheme(config,date('2028-03-01')),'default');
   assert.equal(resolveTheme({...config,auto:false,manual:'christmas'}),'christmas');
 });
-test('重复、无效和顺序错误的日期不能发布，农历与公历相遇时给出提示并优先春节',async()=>{
-  const {springDates,lunarOverlap}=await import('../src/themes/rules.js');
+test('旧春节时间转为固定月日，所有节日使用相同的日期校验与冲突规则',()=>{
   const range = {enabled:true,start:'02-01',end:'02-08'};
   const lunar={enabled:true,lunar:true,start:1,end:3};
-  const config = parseTheme({...automatic,schedule:{christmas:range,spring:lunar}});
-  const dates=springDates(lunar,date('2026-12-31'));
-  assert.deepEqual(dates,{year:2027,start:'02-06',end:'02-08'});
-  assert.equal(lunarOverlap(config.schedule,dates),'christmas');
-  assert.equal(resolveTheme(config,date('2027-02-05')),'christmas');
+  const config = parseTheme({...automatic,schedule:{spring:lunar}});
+  assert.deepEqual(config.schedule.spring,{enabled:true,start:'02-06',end:'02-08'});
+  assert.deepEqual(parseTheme({...automatic,schedule:{spring:{...lunar,start:0,end:15}}}),automatic);
+  assert.equal(resolveTheme(config,date('2027-02-05')),'default');
   assert.equal(resolveTheme(config,date('2027-02-06')),'spring');
   assert.equal(resolveTheme(config,date('2027-02-08')),'spring');
   assert.equal(resolveTheme(config,date('2027-02-09')),'default');
+  assert.throws(()=>parseTheme({...automatic,schedule:{christmas:range,spring:config.schedule.spring}}),/重叠/);
   for(const schedule of [null,[],{bogus:range},{spring:null},{spring:{...lunar,start:4}},
     {spring:{...lunar,end:16}},{newYear:lunar},{newYear:{...range,enabled:0}},
     {spring:{...range,end:'02-30'}},{christmas:{...range,start:'00-01'}},
