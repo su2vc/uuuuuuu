@@ -17,6 +17,7 @@ export function TravelList({ records, onSelect, onClose, onAdd }) {
   const close = useRef(null), dialog = useModalDialog(close);
   const pressedOutside = useRef(false);
   return <dialog className="travel-dialog travel-list-dialog" ref={dialog}
+    onKeyDown={event => { if (event.key === 'Escape') event.preventDefault(); }}
     onCancel={event => { event.preventDefault(); onClose(); }}
     onPointerDown={event => { pressedOutside.current = isBackdrop(event); }}
     onPointerCancel={() => { pressedOutside.current = false; }}
