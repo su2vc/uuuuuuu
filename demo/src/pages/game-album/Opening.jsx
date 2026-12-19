@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from '@phosphor-icons/react';
 import { BirthdayCelebration } from './BirthdayCelebration.jsx';
 import { createOpeningScene } from './openingScene.js';
-import { asset, imageCrossOrigin } from './assets.js';
+import { asset } from '../../shared/assets.js';
+import { openingPhotoPath } from './openingPhotos.js';
 import { useSqueezePress } from './useSqueezePress.js';
 import { ReleaseMagic } from './ReleaseMagic.jsx';
 import { useKeepsakeAudio } from '../../shared/audio/KeepsakeSound.jsx';
@@ -74,7 +75,7 @@ export function Opening({
       setFallback(true);
     }
   }, []);
-  useEffect(() => { sceneRef.current?.setPalette(palette); }, [palette]);
+  useEffect(() => { sceneRef.current?.setTheme(id, palette); }, [id, palette]);
   useEffect(() => {
     if (!celebrating) openingScreen.current?.focus({
       preventScroll: true
@@ -108,9 +109,11 @@ export function Opening({
       disabled={celebrating || phase !== 'idle'} {...squeeze.bindings}>U</button></h1>
     <div className="opening-scene" ref={mount} role="img" aria-label="立体纪念盒，内有回忆照片"
       onClick={e => { if (sceneRef.current?.hitBox(e.clientX, e.clientY)) open(); }}/>
-    {fallback && (id === 'default'
-      ? <img className="opening-fallback" onClick={open} crossOrigin={imageCrossOrigin('assets/opening-reference.png')} src={asset('assets/opening-reference.png')} alt="淡紫色纪念盒" />
-      : <div className="opening-fallback fest-fallback" onClick={open}><Gift/></div>)}
+    {fallback && <div className="opening-fallback fest-fallback" onClick={open} aria-hidden="true">
+      <div className="fallback-gift" style={{ '--prints': `url("${asset(openingPhotoPath(id))}")` }}>
+        <span/><span/><span/><Gift/>
+      </div>
+    </div>}
     <button className="opening-enter" aria-label="打开纪念盒" onClick={open} disabled={phase !== 'idle' || celebrating}
       onFocus={() => motion.current.hover = true} onBlur={() => motion.current.hover = false}
       onPointerEnter={() => motion.current.hover = true} onPointerLeave={() => motion.current.hover = false}>

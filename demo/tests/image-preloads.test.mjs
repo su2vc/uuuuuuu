@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { imagePreloadGroups, preloadImageGroups } from '../src/pages/game-album/imagePreloads.js';
-import { openingPhotoPaths } from '../src/pages/game-album/openingPhotos.js';
 
 test('warms first-screen pictures before navigation, deduplicates paths and excludes video files', () => {
   const groups = imagePreloadGroups({
@@ -19,7 +18,7 @@ test('warms first-screen pictures before navigation, deduplicates paths and excl
     ],
   });
   assert.deepEqual(groups[0], ['first.png', 'avatar.png', 'photo.jpg', 'cover.jpg']);
-  assert.deepEqual(groups[1], ['next.png', ...openingPhotoPaths, 'last.png']);
+  assert.deepEqual(groups[1], ['next.png', 'last.png']);
   assert.ok(!groups.flat().some(path => /\.mp4$|later\.jpg/.test(path)));
 });
 

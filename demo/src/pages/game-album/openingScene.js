@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { configureOpeningCamera } from './openingCamera.js';
 import { createVisibleFrameLoop } from './visibleFrameLoop.js';
 import { disposeScene } from './disposeScene.js';
-import { asset } from './assets.js';
-import { openingPhotoPaths } from './openingPhotos.js';
+import { asset } from '../../shared/assets.js';
+import { openingPhotoPath, selectPhotoPanel } from './openingPhotos.js';
 const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 export function createOpeningScene(el, pointer, {
   onReveal,
@@ -18,7 +18,6 @@ export function createOpeningScene(el, pointer, {
     scene,
     observer,
     loop;
-  const textures = [];
   const state = {
     start: null,
     revealed: false
@@ -28,7 +27,7 @@ export function createOpeningScene(el, pointer, {
     disposed = true;
     loop?.dispose();
     observer?.disconnect();
-    if (scene) disposeScene(scene, textures);
+    if (scene) disposeScene(scene);
     renderer.dispose();
     renderer.forceContextLoss();
     renderer.domElement.remove();
@@ -99,33 +98,47 @@ export function createOpeningScene(el, pointer, {
     slab(hinge, .42, .36, .055, 0, -.12, 2.22, ribbon);
     const photos = [];
     const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin('anonymous');
-    openingPhotoPaths.forEach((file, i) => {
+    const print = new THREE.MeshBasicMaterial({ color: 0xfffbee });
+    let requested;
+    function loadPhotos(id) {
+      const path = openingPhotoPath(id);
+      if (requested === path) return;
+      requested = path;
+      loader.load(asset(path), texture => {
+        if (disposed || requested !== path) {
+          texture.dispose();
+          return;
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        print.map?.dispose();
+        print.map = texture;
+        print.color.set(0xf7f5f3);
+        print.needsUpdate = true;
+      }, undefined, () => {
+        if (!disposed && requested === path && id !== 'default') loadPhotos('default');
+      });
+    }
+    for (let i = 0; i < 3; i++) {
       const photo = new THREE.Group();
       slab(photo, 1.14, 1.33, .025, 0, 0, 0, new THREE.MeshToonMaterial({
         color: 0xfffbee
       }));
-      const texture = loader.load(asset(file), () => {
-        if (disposed) texture.dispose();
-      });
-      texture.colorSpace = THREE.SRGBColorSpace;
-      textures.push(texture);
-      const art = new THREE.Mesh(new THREE.PlaneGeometry(.98, .95), new THREE.MeshBasicMaterial({
-        map: texture,
-        color: 0xd9d6d6
-      }));
+      const geometry = new THREE.PlaneGeometry(.98, .95);
+      selectPhotoPanel(geometry.attributes.uv, i);
+      const art = new THREE.Mesh(geometry, print);
       art.position.set(0, .08, .017);
       photo.add(art);
       photo.position.set((i - 1) * .8, 1.05, -.28 + i * .3);
       photo.rotation.set(-.08, 0, (i - 1) * -.16);
       root.add(photo);
       photos.push(photo);
-    });
+    }
     const hitTargets = [];
 
-    // Keep the same renderer, textures and opening animation when a theme arrives.
+    // Swap the prints and box palette without restarting the opening animation.
     let decorate;
-    const setPalette = palette => {
+    const setTheme = (id, palette) => {
+      loadPhotos(id);
       paper.color.set(palette.box);
       ribbon.color.set(palette.ribbon);
       outline.color.set(palette.outline);
@@ -195,7 +208,7 @@ export function createOpeningScene(el, pointer, {
       renderer.render(scene, camera);
     });
     return {
-      setPalette,
+      setTheme,
       hitBox(x, y) {
         const rect = renderer.domElement.getBoundingClientRect();
         point.set(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height);

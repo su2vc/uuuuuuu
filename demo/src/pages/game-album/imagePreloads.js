@@ -1,5 +1,3 @@
-import { openingPhotoPaths } from './openingPhotos.js';
-
 export function imagePreloadGroups(content) {
   const first = content.games[0];
   const seen = new Set();
@@ -14,13 +12,12 @@ export function imagePreloadGroups(content) {
     ]),
     unique([
       content.games[1]?.character,
-      ...openingPhotoPaths,
       ...content.games.slice(2).map(game => game.character),
     ]),
   ];
 }
 
-// Finish the first screen before warming navigation and opening textures.
+// Finish the first screen before warming navigation. The opening scene loads its own theme.
 // Keep the queue small so typing and the entry script do not compete with every image.
 export async function preloadImageGroups(groups, resolve, ImageClass = Image, signal) {
   for (const [groupIndex, paths] of groups.entries()) {

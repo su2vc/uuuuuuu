@@ -64,4 +64,3 @@
   .fest-scenery .fest-art { width:min(22vw,34vh) }
 }
 .fest-fallback { display:grid;place-items:center;color:var(--fest-gold) }
-.fest-fallback .fest-gift { width:min(68vw,48vh) }

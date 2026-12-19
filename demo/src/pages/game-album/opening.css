@@ -166,3 +166,22 @@
 :where(.game-album-page) .opening:focus {
   outline: none;
 }
+
+:where(.game-album-page) .fallback-gift {
+  width: min(68vw,48vh);
+  position: relative;
+  margin-top: 10%;
+}
+:where(.game-album-page) .fallback-gift .fest-gift { display: block; width: 100%; position: relative }
+:where(.game-album-page) .fallback-gift span {
+  position: absolute;
+  top: -5%;
+  left: 35%;
+  width: 30%;
+  aspect-ratio: 1;
+  background: #fffcf3 var(--prints) center / 300% 100% no-repeat;
+  border: min(1vw,.7vh) solid #fffcf3;
+  box-shadow: 0 3px 10px #362b501f;
+}
+:where(.game-album-page) .fallback-gift span:first-child { left: 13%; top: 1%; rotate: -14deg; background-position: left }
+:where(.game-album-page) .fallback-gift span:last-of-type { left: 57%; top: 1%; rotate: 14deg; background-position: right }
