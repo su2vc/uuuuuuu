@@ -1,3 +1,4 @@
+import { Scenery } from '../../themes/Season.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { LockKey, MapTrifold } from '@phosphor-icons/react';
 import { createJournalClient, journalUser } from './cloud.js';
@@ -29,6 +30,7 @@ export function JournalGate({ endpoint, onOpen }) {
     }
   };
   return <div className="travel-page travel-lock">
+    <Scenery/>
     <form className="travel-dialog travel-cloud" onSubmit={login}>
       <header className="travel-dialog-header">
         <div><span className="travel-eyebrow">私 人 手 帐</span><h2>打开我的旅程</h2></div>

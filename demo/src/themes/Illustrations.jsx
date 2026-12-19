@@ -1,8 +1,8 @@
 // Small cut-paper illustrations. Shared by the editor's swatches and the two full-screen scenes.
-function Star({ x, y, size = 1 }) {
+export function Star({ x, y, size = 1 }) {
   return <path transform={`translate(${x} ${y}) scale(${size})`} fill="currentColor" d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8"/>;
 }
-function Pine({ x, y, scale }) {
+export function Pine({ x, y, scale }) {
   return <g transform={`translate(${x} ${y}) scale(${scale})`}>
     <path stroke="#866754" strokeWidth="4" d="M0 0V-22"/>
     {[-15,-31,-44].map((h,i) => <g key={h} transform={`translate(0 ${h}) scale(${1-i*.19})`}>
@@ -14,13 +14,13 @@ function Pine({ x, y, scale }) {
     <Star x={0} y={-68} size={1.2}/>
   </g>;
 }
-function Rocket({ x, y, scale, color }) {
+export function Rocket({ x, y, scale, color }) {
   return <g transform={`translate(${x} ${y}) scale(${scale})`} stroke={color} strokeLinecap="round" strokeWidth="1.6">
     {Array.from({ length: 20 }, (_, i) => <path key={i} transform={`rotate(${18*i})`}
       d={i%2 ? 'M0-7V-17M0-22v-1' : 'M0-12V-32M0-36v-2'}/>)}
   </g>;
 }
-function Lantern({ x, length, scale }) {
+export function Lantern({ x, length, scale }) {
   return <g transform={`translate(${x} 0) scale(${scale})`}>
     <path d={`M0 0V${length+59}`} stroke="#bf792e" strokeWidth="2"/>
     <g transform={`translate(0 ${length})`}>
@@ -33,7 +33,7 @@ function Lantern({ x, length, scale }) {
     </g>
   </g>;
 }
-function Blossom({ x,y,scale }) {
+export function Blossom({ x,y,scale }) {
   return <g transform={`translate(${x} ${y}) scale(${scale})`}>
     {[0,72,144,216,288].map(a=><ellipse key={a} cy="-5" rx="4" ry="5" fill="#da4f42" transform={`rotate(${a})`}/>)}
     <circle r="3" fill="#ffe09a"/>

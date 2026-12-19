@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Entrance, usePublishedTheme } from '../themes/Entrance.jsx';
+import { EntryGate } from '../entry/EntryGate.jsx';
+import { usePublishedTheme } from '../themes/usePublishedTheme.js';
 import { Theme } from '../themes/Theme.jsx';
 import { ErrorBoundary } from '../shared/components/ErrorBoundary.jsx';
 import { EntryBlocked } from '../entry/EntryBlocked.jsx';
@@ -14,7 +15,8 @@ export function App() {
   const [entry, setEntry] = useState(null);
   const [hash, setHash] = useState(() => window.location.hash);
   const page = activePage(entry, hash);
-  const config = usePublishedTheme(!page || page.id === 'game-album');
+  const themed = page?.id !== 'album-editor';
+  const config = usePublishedTheme(themed);
   const Page = page && components.get(page.id);
 
   useEffect(() => {
@@ -44,13 +46,14 @@ export function App() {
     setEntry({ pageId, enteredAt: new Date() });
   };
 
-  return <ErrorBoundary><KeepsakeAudioProvider>
-    {!page ? <Entrance config={config} onUnlock={unlock} /> : <ErrorBoundary key={page.id}>
+  const view = !page ? <EntryGate onUnlock={unlock}/> : (
+    <ErrorBoundary key={page.id}>
       {page.blocked ? <EntryBlocked /> : <Suspense fallback={<div className="loading" role="status">…</div>}>
-        {page.id === 'game-album'
-          ? <Theme config={config}><Page entry={entry}/></Theme>
-          : <Page entry={entry}/>}
+        <Page entry={entry}/>
       </Suspense>}
-    </ErrorBoundary>}
+    </ErrorBoundary>
+  );
+  return <ErrorBoundary><KeepsakeAudioProvider>
+    {themed ? <Theme config={config}>{view}</Theme> : view}
   </KeepsakeAudioProvider></ErrorBoundary>;
 }

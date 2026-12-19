@@ -78,16 +78,33 @@ test('真实编辑组件渲染四套卡片，预览与选择分离，三套节�
     const { Scenery } = await vite.ssrLoadModule('/src/themes/Season.jsx');
     const panel = render(h(ThemePanel,{editor:{ draft:automatic,saved:defaults }}));
     assert.match(panel,/自动跟随节日/);
+    assert.match(panel,/圣诞开始月份/);
+    assert.match(panel,/恢复默认时间/);
+    assert.match(panel,/跟随农历/);
+    const { EntryGate } = await vite.ssrLoadModule('/src/entry/EntryGate.jsx');
+    const covers = new Set();
+    const { JournalGate } = await vite.ssrLoadModule('/src/pages/travel-journal/JournalGate.jsx');
+    const { default: JournalWorkspace } = await vite.ssrLoadModule('/src/pages/travel-journal/JournalWorkspace.jsx');
     assert.match(panel,/aria-checked="true"/);
     assert.equal(panel.match(/aria-label="固定使用/g).length,4);
     assert.equal(panel.match(/aria-label="预览/g).length,4);
     assert.equal(panel.match(/aria-label="预演/g).length,2);
     for (const id of ['default','christmas','newYear','spring']) {
+      const cover = render(h(Theme,{override:id},h(EntryGate)));
+      assert.match(cover,/aria-label="密码"/);
+      assert.match(cover,/aria-label="进入"/);
+      covers.add(cover.match(/<svg class="entry-view".*?<\/svg>/)[0]);
+      const gate = render(h(Theme,{override:id},h(JournalGate)));
+      const journal = render(h(Theme,{override:id},h(JournalWorkspace,{initialRows:[]})));
+      assert.equal(gate.includes('fest-scenery'),id!=='default');
+      assert.equal(journal.includes('fest-art'),id!=='default');
+      assert.doesNotMatch(journal,/fest-scenery|云端手帐/);
       const scene = render(h(Theme,{override:id},h(Scenery)));
       assert.ok(scene.includes('data-season="'+id+'"'));
       assert.equal(scene.includes('fest-scenery'),id!=='default');
       assert.equal(scene.match(/<svg/g)?.length ?? 0,id==='default'?0:2);
     }
+    assert.equal(covers.size,4);
   } finally { await vite.close(); }
 });
 
@@ -108,4 +125,54 @@ test('节日礼盒的缎带跟随盖子，切回默认时隐藏，共用材质�
   material.addEventListener('dispose',()=>count++);
   disposeScene(root);
   assert.equal(count,1);
+});
+
+test('旧配置沿用默认时间，跨年、单日和关闭日期规则按北京时间生效',()=>{
+  const old = {auto:true,manual:'default',greetings:{}};
+  assert.deepEqual(parseTheme(old),automatic);
+  const config = parseTheme({...old,schedule:{
+    christmas:{enabled:false,start:'12-01',end:'12-31'},
+    newYear:{enabled:true,start:'12-20',end:'01-05'},
+    spring:{enabled:true,start:'02-29',end:'02-29'}
+  }});
+  assert.equal(resolveTheme(config,date('2026-12-20')-1),'default');
+  assert.equal(resolveTheme(config,date('2026-12-20')),'newYear');
+  assert.equal(resolveTheme(config,date('2027-01-06')-1),'newYear');
+  assert.equal(resolveTheme(config,date('2027-01-06')),'default');
+  assert.equal(resolveTheme(config,date('2027-02-06')),'default');
+  assert.equal(resolveTheme(config,date('2028-02-29')),'spring');
+  assert.equal(resolveTheme(config,date('2028-03-01')),'default');
+  assert.equal(resolveTheme({...config,auto:false,manual:'christmas'}),'christmas');
+});
+test('重复、无效和顺序错误的日期不能发布，农历与公历相遇时给出提示并优先春节',async()=>{
+  const {springDates,lunarOverlap}=await import('../src/themes/rules.js');
+  const range = {enabled:true,start:'02-01',end:'02-08'};
+  const lunar={enabled:true,lunar:true,start:1,end:3};
+  const config = parseTheme({...automatic,schedule:{christmas:range,spring:lunar}});
+  const dates=springDates(lunar,date('2026-12-31'));
+  assert.deepEqual(dates,{year:2027,start:'02-06',end:'02-08'});
+  assert.equal(lunarOverlap(config.schedule,dates),'christmas');
+  assert.equal(resolveTheme(config,date('2027-02-05')),'christmas');
+  assert.equal(resolveTheme(config,date('2027-02-06')),'spring');
+  assert.equal(resolveTheme(config,date('2027-02-08')),'spring');
+  assert.equal(resolveTheme(config,date('2027-02-09')),'default');
+  for(const schedule of [null,[],{bogus:range},{spring:null},{spring:{...lunar,start:4}},
+    {spring:{...lunar,end:16}},{newYear:lunar},{newYear:{...range,enabled:0}},
+    {spring:{...range,end:'02-30'}},{christmas:{...range,start:'00-01'}},
+    {newYear:{...range,start:'12-26',end:'01-02'}},{spring:{...range,start:'01-02'}}])
+    assert.throws(()=>parseTheme({...automatic,schedule}));
+});
+test('服务端拒绝冲突并保留已发布日期，旧编辑页不能覆盖新时间',async()=>{
+  let content;
+  const oss = {
+    async get(){ if(!content) throw Object.assign(new Error(),{code:'NoSuchKey'}); return {content}; },
+    async put(key,body){assert.equal(key,themeKey);content=body;}
+  };
+  const save=(version,config)=>runAlbum(oss,{action:'saveTheme',version,config});
+  const schedule={...defaults.schedule,christmas:{enabled:true,start:'11-01',end:'12-24'}};
+  await save(0,{...automatic,schedule});
+  await assert.rejects(save(1,{...automatic,schedule:{christmas:{...schedule.christmas,end:'12-31'}}}),{status:400});
+  const old=await save(1,{auto:true,manual:'default',greetings:{}});
+  assert.deepEqual(old.schedule,schedule);
+  assert.equal(resolveTheme(await readTheme(null,async()=>new Response(content)),date('2026-11-02')),'christmas');
 });

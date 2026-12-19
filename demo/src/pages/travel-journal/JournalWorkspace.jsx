@@ -1,3 +1,5 @@
+import { useTheme } from '../../themes/Theme.jsx';
+import { Ornament } from '../../themes/Illustrations.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, Check, Compass, GlobeHemisphereEast, Images, SuitcaseSimple, MagnifyingGlass, MapPin, MapTrifold, PencilSimpleLine, Plus, X } from '@phosphor-icons/react';
 import { asset } from '../../shared/assets.js';
@@ -17,6 +19,7 @@ import { usePhotoURLs } from './usePhotoURLs.js';
 import { RecordEditor, TravelList, PhotoViewer } from './TravelDialogs.jsx';
 
 export default function JournalWorkspace({ cloud, initialRows, onLock }) {
+  const { id: season } = useTheme();
   const boundaries = useMemo(() => createBoundaryService({ catalog, baseURL: asset('pages/travel-journal/boundaries/') }), []);
   const [selectedId, setSelectedId] = useState(initialRows?.[0]?.id || '');
   const [countries, setCountries] = useState([]), [areas, setAreas] = useState([]);
@@ -303,7 +306,9 @@ export default function JournalWorkspace({ cloud, initialRows, onLock }) {
 
   return <div className="travel-page" style={{ '--travel-paper-texture': `url("${asset('assets/travel/paper-grain.webp')}")`, '--travel-tape-image': `url("${asset('assets/travel/peach-tape.png')}")` }}>
     <header className="travel-header">
-      <button className="travel-brand" onClick={showWorld} aria-label="旅行手帐，回到世界地图"><MapTrifold size={38} weight="duotone" /><span>旅行手帐</span></button>
+      <button className="travel-brand" onClick={showWorld} aria-label="旅行手帐，回到世界地图"><MapTrifold size={38} weight="duotone" /><span>旅行手帐</span>
+        <Ornament id={season} side="right"/>
+      </button>
       <nav aria-label="旅行导航">
         <button aria-current={tab === 'map' ? 'page' : undefined} onClick={showWorld}>
           <GlobeHemisphereEast size={21} weight="duotone" />世界地图

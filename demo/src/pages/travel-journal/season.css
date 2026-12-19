@@ -1,0 +1,71 @@
+/* Keep the map and photographs in their natural colours. Use the shared ink, paper and ribbon on the journal. */
+.fest-scope:not([data-season="default"]) .travel-page {
+  --travel-paper: var(--fest-paper);
+  --travel-ink: var(--fest-ink);
+  --travel-line: color-mix(in srgb,var(--fest-ink) 36%,var(--fest-paper));
+  --travel-wash: color-mix(in srgb,var(--fest-box) 11%,var(--fest-paper));
+  --travel-band: color-mix(in srgb,var(--fest-box) 80%,var(--fest-ink));
+}
+.fest-scope:not([data-season="default"]) .travel-lock {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--fest-sky);
+}
+.travel-lock .fest-scenery { z-index:-1 }
+.fest-scope:not([data-season="default"]) .travel-dialog,
+.fest-scope:not([data-season="default"]) .travel-journal-panel,
+.fest-scope:not([data-season="default"]) .travel-diary-editor .travel-diary-navigation {
+  background-color: var(--travel-paper);
+  border-color: var(--travel-line);
+  color: var(--travel-ink);
+}
+.travel-brand .fest-art {
+  position:relative;
+  width:50px;
+  color:var(--fest-gold);
+  align-self:center;
+  top:auto;
+  right:auto;
+  margin-left:-7px;
+}
+.travel-header:has(.fest-art) {
+  background-color:var(--travel-wash);
+  border-color:var(--travel-line);
+}
+.travel-header:has(.fest-art) .travel-brand > svg:first-child,
+.travel-header:has(.fest-art) nav button[aria-current] svg,
+.travel-header:has(.fest-art) nav button:hover,
+.travel-lock:has(.fest-scenery) .travel-dialog-header > svg,
+.fest-scope:not([data-season="default"]) .travel-page :is(.travel-place-heading h1,.travel-eyebrow,.travel-search-go) {
+  color:var(--travel-band);
+}
+.travel-header:has(.fest-art) nav button[aria-current]::after { background:var(--fest-ribbon) }
+.fest-scope:not([data-season="default"]) .travel-page .travel-primary {
+  background:var(--travel-band);
+  color:white;
+  border-color:var(--fest-ink);
+  box-shadow:0 3px 0 var(--travel-line);
+}
+.fest-scope:not([data-season="default"]) .travel-page .travel-pin.is-selected::after {
+  background:var(--fest-ribbon);
+  border-color:var(--travel-paper);
+  box-shadow:0 0 0 2px var(--fest-box);
+}
+.fest-scope:not([data-season="default"]) .travel-pin.is-selected .travel-pin-photo {
+  border-color:var(--fest-box);
+  box-shadow:0 0 0 2px var(--fest-gold);
+}
+.fest-scope:not([data-season="default"]) .travel-page :is(.travel-cover-action,.travel-diary-tabs .is-active,.travel-diary-add-moment,.travel-city-trips .is-active) {
+  background:var(--travel-wash);
+  border-color:var(--travel-line);
+  color:var(--travel-ink);
+}
+.fest-scope:not([data-season="default"]) .travel-page .travel-diary-tabs .is-active { box-shadow:inset 0 -3px var(--fest-ribbon) }
+.fest-scope:not([data-season="default"]) .travel-page .travel-primary:hover:not(:disabled) { background:var(--fest-ink) }
+.fest-scope:not([data-season="default"]) .travel-page :focus-visible { outline-color:var(--fest-box) }
+@media (max-width: 1020px) {
+  .travel-brand .fest-art { width:32px }
+}
+@media (max-width: 360px) {
+  .travel-brand .fest-art { display:none }
+}

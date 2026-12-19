@@ -21,7 +21,10 @@ export async function handleTheme(oss, body) {
   if (body.action !== 'saveTheme' || body.version !== current.version)
     throw new ClientError('主题已更新，请重新登录后再编辑', 409);
   let config;
-  try { config = parseTheme(body.config); }
+  // A tab opened before scheduling was added must not reset the published dates.
+  try {
+    config = parseTheme({ schedule: current.schedule, ...body.config });
+  }
   catch (e) { throw new ClientError(e.message); }
   const next = { ...config, version: current.version + 1 };
   await oss.put(themeKey, Buffer.from(JSON.stringify(next)), {

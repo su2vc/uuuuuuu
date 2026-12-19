@@ -227,7 +227,7 @@ function Desk({ initial, exit }) {
   function save() {
     if (inTheme) return perform('保存中', async signal => {
       await theme.save(signal);
-      setFeedback('主题已保存，刷新网站后生效');
+      setFeedback('全站主题已保存，刷新后生效');
     });
     if (!checked()) return;
     perform('保存中', async signal => {
@@ -310,7 +310,7 @@ function Desk({ initial, exit }) {
       <span role="status">{busy === '上传中' && section === 'videos' ? '上传中 ' + percent + '%' : busy || feedback ||
         (!videoApi ? '仅预览 · 改动不会保存' : dirty ? (inTheme ? '仅更新主题' : '有未保存的改动') : '保存后访客可见')}</span>
       {busy === '上传中' ? <button onClick={() => task.current?.abort()}>取消上传</button> :
-        <button className={s.primary} disabled={!dirty || locked || !videoApi || (inTheme && !!theme.error)} onClick={save}><Check size={18}/>保存并更新</button>}
+        <button className={s.primary} disabled={!dirty || locked || !videoApi || (inTheme && Boolean(theme.error || theme.invalid))} onClick={save}><Check size={18}/>保存并更新</button>}
     </footer>
     {preview && <Suspense fallback={<p role="status">载入预览…</p>}>
       <Preview {...preview} game={preview.tour && creating ? lastGame.current : gameId} close={() => setPreview(null)}/>

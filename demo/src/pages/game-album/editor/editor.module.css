@@ -140,7 +140,7 @@ body:has(.preview[open]) { overflow: hidden }
   min-height: 44px;
 }
 @media(max-width:720px) {
-  .tabs button { min-width: 0; flex: 1; padding: 6px 0 }
+  .room .tabs button { min-width: 0; flex: 1; padding: 6px 0; white-space: nowrap; font-size: 14px }
   .pair { grid-template-columns: minmax(0,1fr) }
   .top { gap: 6px }
   .top button { padding: 8px }
@@ -198,7 +198,7 @@ body:has(.preview[open]) { overflow: hidden }
 }
 
 .themes { padding:0; margin:16px 0 0; border:0; min-width:0 }
-.themeHeader,.themeName,.themeBottom dl div,.greeting { display:flex;align-items:center;justify-content:space-between;gap:10px }
+.themeHeader,.themeName,.greeting { display:flex;align-items:center;justify-content:space-between;gap:10px }
 .themeHeader { margin:0 0 14px;flex-wrap:wrap }
 .themeHeader button[role=switch] { padding:0 2px;gap:10px;font-weight:600;background:none;border:0 }
 .themeHeader button span { background:#c9c6c1;width:40px;border-radius:15px;padding:3px }
@@ -216,12 +216,24 @@ body:has(.preview[open]) { overflow: hidden }
 .swatch { display:grid;place-items:center;position:relative;aspect-ratio:1.55;background:radial-gradient(ellipse at 50% 80%,#ffffff38,transparent 73%),var(--fest-sky);color:var(--fest-gold);overflow:hidden }
 .swatch :global(.fest-art) { width:37% }
 .swatch :global(.fest-gift) { width:56%;position:relative }
-.themeBottom { grid-template-columns:1fr 1.4fr;margin-top:20px }
-.themeBottom dl { margin:12px 0 0;font-variant-numeric:tabular-nums }
-.themeBottom dl div { padding:11px 0;border-bottom:1px dashed var(--line) }
-.themeBottom dl div:last-child { border:none }
-.themeBottom dl div[data-active=true] { color:#75539c;font-weight:700 }
-.themeBottom dd { margin:0 }
+.themeBottom { grid-template-columns:1.1fr 1fr;margin-top:20px;align-items:start }
+.scheduleHeading,.dateRow,.dateRow fieldset,.dateRow label,.monthDay { display:flex;align-items:center;gap:8px }
+.scheduleHeading { justify-content:space-between;flex-wrap:wrap }
+.room .scheduleHeading button { background:transparent;border:none;font-size:13px;color:#634686;padding:4px }
+.dateRow { flex-wrap:wrap;border-top:1px dashed var(--line);padding:8px 0;justify-content:space-between }
+.dateRow:last-child { padding-bottom:0 }
+.room .dateRow label { display:flex;min-height:44px;gap:7px;margin:0;font-size:14px;cursor:pointer }
+.room .dateRow input[type=checkbox] { accent-color:#785ca3;min-height:0;width:17px;height:17px;margin:0;cursor:pointer }
+.dateRow fieldset { border:0;padding:0;margin:0;min-width:0;font-size:13px;color:#746484 }
+.monthDay,.dateRow select { background:#fffefa;border:1px solid var(--line);border-radius:9px }
+.monthDay { gap:0 }
+.dateRow select { height:44px;font-size:14px;color:var(--ink);font-family:inherit;padding:0 4px;cursor:pointer }
+.monthDay select { border:0;background:transparent;padding:0 2px }
+.dateRow select:disabled { opacity:.55;cursor:default }
+.dateRow small { color:#756784;font-size:12px;font-weight:500 }
+.room .dateRow .lunar { width:100%;font-size:13px;font-weight:500;min-height:36px;flex-wrap:wrap }
+.dateRow .lunar small { margin-left:auto }
+.invalid { color:#a83530;font-size:14px }
 .greeting { margin-top:12px }
 .themes .greeting label { margin:0;flex:none;min-width:4em;font-size:14px }
 .room .greeting button { flex:none;font-size:13px;padding:6px 10px }
@@ -244,10 +256,27 @@ body:has(.preview[open]) { overflow: hidden }
   .greeting { flex-wrap:wrap;gap:6px }
   .greeting input { flex:1 1 100px }
   .themeBottom { gap:10px }
+  .dateRow fieldset { width:100%;justify-content:space-between;gap:3px }
+  .monthDay select { padding:0;font-size:13px }
+  .themeControls button { padding:6px 9px }
   .themeControls { bottom:6px }
 }
 @media(max-height:520px) {
   .themeControls { left:8px;transform:none;bottom:6px }
   .themeControls button { padding:6px 9px }
   .preview:has(.themeControls) :global(.opening-enter) { top:70% }
+}
+
+.preview[data-view=travel] :global(.travel-header) { padding-right:120px }
+@media (max-width:980px) {
+  .preview[data-view=travel] :global(.travel-header) { padding-right:18px }
+  .preview[data-view=travel] .themeClose { top:auto;bottom:76px;right:10px }
+}
+@media(max-width:520px) {
+  .dateRow > small { order:-1 }
+  .dateRow > label:first-child { order:-2 }
+  .dateRow fieldset { gap:10px;justify-content:center }
+  .dateRow fieldset > select { flex:1;text-align:center }
+  .monthDay { flex:1 }
+  .monthDay select { flex:1;text-align:center }
 }

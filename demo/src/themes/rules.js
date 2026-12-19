@@ -1,13 +1,51 @@
 export const themes = {
-  default: { name: '默认', period: '其他时间' },
-  christmas: { name: '圣诞', period: '12.15 – 12.26', greeting: '圣诞快乐' },
-  newYear: { name: '元旦跨年', period: '12.27 – 01.03', greeting: '新年快乐' },
-  spring: { name: '春节除夕', period: '除夕至正月十五', greeting: '新春快乐' }
+  default: { name: '默认' },
+  christmas: { name: '圣诞', greeting: '圣诞快乐', schedule: { enabled: true, start: '12-15', end: '12-26' } },
+  newYear: { name: '元旦跨年', greeting: '新年快乐', schedule: { enabled: true, start: '12-27', end: '01-03' } },
+  spring: { name: '春节除夕', greeting: '新春快乐', schedule: { enabled: true, lunar: true, start: 0, end: 15 } }
 };
-export const defaults = { auto: false, manual: 'default', greetings: {} };
+export const holidays = Object.keys(themes).filter(id => themes[id].schedule);
+export const defaults = {
+  auto: false, manual: 'default', greetings: {},
+  schedule: Object.fromEntries(holidays.map(id => [id, themes[id].schedule]))
+};
+
+export const daysPerMonth = [31,29,31,30,31,30,31,31,30,31,30,31];
+const validDate = md => typeof md === 'string' && /^\d{2}-\d{2}$/.test(md)
+  && +md.slice(3) >= 1 && +md.slice(3) <= daysPerMonth[+md.slice(0,2) - 1];
+const includes = ({start, end}, date) => start <= end
+  ? start <= date && date <= end : start <= date || date <= end;
+const valid = value => value && typeof value === 'object' && !Array.isArray(value);
+
+function parseSchedule(input = defaults.schedule) {
+  if (!valid(input) || Object.keys(input).some(id => !holidays.includes(id))) throw new Error('节日安排无效');
+  const schedule = {};
+  for (const id of holidays) {
+    const rule = Object.hasOwn(input, id) ? input[id] : defaults.schedule[id];
+    const name = themes[id].name;
+    if (!valid(rule) || typeof rule.enabled !== 'boolean' ||
+        (rule.lunar !== undefined && (id !== 'spring' || typeof rule.lunar !== 'boolean')))
+      throw new Error(name + '设置无效');
+    const { enabled, start, end } = rule;
+    if (rule.lunar) {
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > 15 || start > end)
+        throw new Error('春节起止顺序有误');
+      schedule[id] = { enabled, lunar: true, start, end };
+      continue;
+    }
+    if (!validDate(start) || !validDate(end)) throw new Error(name + '日期无效');
+    const next = { enabled, start, end };
+    // Two inclusive arcs on the yearly calendar overlap if either contains the other's start.
+    for (const [other, prior] of Object.entries(schedule)) {
+      if (enabled && prior.enabled && !prior.lunar && (includes(prior, start) || includes(next, prior.start)))
+        throw new Error(themes[other].name + '和' + name + '的日期重叠，请调整日期或停用其中一个');
+    }
+    schedule[id] = next;
+  }
+  return schedule;
+}
 
 export function parseTheme(data) {
-  const valid = value => value && typeof value === 'object' && !Array.isArray(value);
   if (!valid(data) || typeof data.auto !== 'boolean' || typeof data.manual !== 'string'
       || !Object.hasOwn(themes, data.manual) || !valid(data.greetings)) throw new Error('主题设置无效');
   const greetings = {};
@@ -16,7 +54,7 @@ export function parseTheme(data) {
       throw new Error('节日祝福无效');
     if (message.trim()) greetings[id] = message.trim();
   }
-  return { auto: data.auto, manual: data.manual, greetings };
+  return { auto: data.auto, manual: data.manual, greetings, schedule: parseSchedule(data.schedule) };
 }
 
 const day = 86400000;
@@ -45,13 +83,43 @@ export function springDay(time) {
   } catch { return -1; }
 }
 
+// The lunar interval moves each year. It takes precedence on shared days.
 export function resolveTheme(config = defaults, time = Date.now()) {
   if (!config.auto) return config.manual;
-  const date = beijing(time);
-  const md = (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
-  if (md >= 1215 && md <= 1226) return 'christmas';
-  if (md >= 1227 || md <= 103) return 'newYear';
-  return springDay(time) >= 0 ? 'spring' : 'default';
+  const schedule = config.schedule ?? defaults.schedule;
+  const spring = schedule.spring;
+  if (spring?.enabled && spring.lunar && includes(spring, springDay(time))) return 'spring';
+  const date = beijing(time).toISOString().slice(5, 10);
+  return holidays.find(id => {
+    const rule = schedule[id];
+    return rule?.enabled && !rule.lunar && includes(rule, date);
+  }) ?? 'default';
+}
+
+// Use the current or next Spring Festival to seed the annual Gregorian selectors.
+export function springDates(rule, time = Date.now()) {
+  const today = beijing(time);
+  const currentYear = today.getUTCFullYear();
+  for (const year of [currentYear, currentYear + 1]) {
+    let first = firstDays[year] ? Date.parse(year + '-' + firstDays[year]) : null;
+    if (!first) {
+      for (let t = Date.UTC(year,0,21); t <= Date.UTC(year,1,20); t += day) {
+        if (springDay(t) === 1) { first = t; break; }
+      }
+    }
+    if (!first || +today >= first + 15 * day) continue;
+    const md = n => new Date(first + (n-1)*day).toISOString().slice(5,10);
+    return { year, start: md(rule.start), end: md(rule.end) };
+  }
+  return null;
+}
+
+export function lunarOverlap(schedule, dates) {
+  if (!schedule.spring.enabled || !schedule.spring.lunar || !dates) return null;
+  return holidays.find(id => {
+    const rule = schedule[id];
+    return rule.enabled && !rule.lunar && (includes(rule, dates.start) || includes(dates, rule.start));
+  });
 }
 
 // Seconds remaining in the last minute and the first eight seconds of the new year.
