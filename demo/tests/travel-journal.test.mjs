@@ -30,7 +30,7 @@ test('the published journal includes the private login even without a repository
     if (!name.endsWith('.js')) continue;
     const chunk = await readFile(new URL(name, assets), 'utf8');
     // Vite removes the login branch when the entry defaults to local storage.
-    if (!chunk.includes('travel-owner') || !chunk.includes('手帐管理密码')) continue;
+    if (!chunk.includes('travel-owner') || !chunk.includes('current-password') || !chunk.includes('打开手帐')) continue;
     assert.ok(!chunk.includes('uu-memories-1.oss-'));
     assert.ok(!chunk.includes('选择旅行地点'), 'workspace should load after login');
     return;

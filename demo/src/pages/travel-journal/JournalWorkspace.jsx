@@ -53,7 +53,6 @@ export default function JournalWorkspace({ cloud, initialRows }) {
   const cityRecords = selected ? visible.filter(record => sameCity(record, selected)) : [];
   const countryOptions = useMemo(() => countries.toSorted((a, b) => a.place.localeCompare(b.place, 'zh-CN')), [countries]);
   const hasCities = area => Boolean(catalog.countries.CHN.children?.[area?.region.id]);
-  const datasetLabel = parentArea ? '市级' : browseCountry === 'CHN' ? '省级' : regionLevelLabel(areas[0]?.region);
 
   const showWorld = () => {
     boundaryRequest.current += 1;
@@ -188,10 +187,10 @@ export default function JournalWorkspace({ cloud, initialRows }) {
       let area = point.region ? point : findArea(areas, point.longitude, point.latitude);
       if (!area) {
         const country = findArea(countries, point.longitude, point.latitude);
-        if (!country) throw new Error('请先选择国家，再选择旅行区域。');
+        if (!country) throw new Error('先选国家，再选想去的地方。');
         const rows = await loadAreas(country.region.countryCode);
         if (controller.signal.aborted) return;
-        if (!rows) throw new Error('区域数据加载失败，请重试。');
+        if (!rows) throw new Error('地图没加载出来，再试试吧。');
         area = findArea(rows, point.longitude, point.latitude) || country;
         if (hasCities(area)) {
           const children = await loadAreas('CHN', area);
@@ -208,7 +207,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
         if (existing) setSelectedId(existing.id);
       }
     } catch (error) {
-      if (!controller.signal.aborted && mounted.current) setSearchError(error.message || '区域选择失败，请重试。');
+      if (!controller.signal.aborted && mounted.current) setSearchError(error.message || '没选成功，再试试吧。');
     } finally {
       if (cityRequest.current === controller && mounted.current) setLocating(false);
     }
@@ -262,11 +261,11 @@ export default function JournalWorkspace({ cloud, initialRows }) {
     const controller = new AbortController();
     searchRequest.current = controller;
     setSearching(true);
-    const timer = setTimeout(() => controller.abort(new Error('搜索等待时间较长，请使用区域选择菜单。')), 12000);
+    const timer = setTimeout(() => controller.abort(new Error('搜索有点慢，可以直接在地图上选。')), 12000);
     try {
       const rows = await searchPlaces(text, { signal: controller.signal });
-      if (!controller.signal.aborted) { setResults(rows); if (!rows.length) setSearchError('暂时没找到，可以从国家和区域菜单中选择。'); }
-    } catch (error) { if (searchRequest.current === controller) setSearchError(error.message || '搜索未完成，请使用区域选择菜单。'); }
+      if (!controller.signal.aborted) { setResults(rows); if (!rows.length) setSearchError('没找到这个地方，试试其他名字吧。'); }
+    } catch (error) { if (searchRequest.current === controller) setSearchError(error.message || '搜索没成功，试试地图上的地点菜单。'); }
     finally { clearTimeout(timer); if (searchRequest.current === controller) setSearching(false); }
   };
 
@@ -292,7 +291,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
       }
       if (parent) { chooseCity(parent); map.current?.focusArea(parent); return; }
     }
-    setSearchError('该位置的区域数据暂不可用，请从区域菜单中选择。');
+    setSearchError('这里暂时选不了，试试地点菜单。');
   };
 
   const restore = async file => {
@@ -316,7 +315,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
         <button aria-current={tab === 'list' ? 'page' : undefined} onClick={() => setTab('list')}>
           <SuitcaseSimple size={21} weight="duotone" />我的旅程
         </button>
-        <button onClick={() => { if (allPhotos.length) setViewer({ photos: allPhotos, index: 0 }); else setToast('还没有可以翻看的照片或视频。'); }}>
+        <button onClick={() => { if (allPhotos.length) setViewer({ photos: allPhotos, index: 0 }); else setToast('还没有照片和视频哦。'); }}>
           <Images size={21} weight="duotone" />旅行回忆
         </button>
       </nav>
@@ -333,11 +332,11 @@ export default function JournalWorkspace({ cloud, initialRows }) {
           </div>
           <button className="travel-primary travel-add-button" disabled={locating || backupBusy || (picking && !candidate)} onClick={() => picking ? pick(candidate) : beginRecord(candidate?.region ? candidate : undefined)}><Plus size={21} weight="bold" /><span>{picking && !candidate ? '选地点' : '记录旅行'}</span></button>
         </div>
-        <div className="travel-region-browser" aria-label="行政区域选择">
+        <div className="travel-region-browser" aria-label="地点选择">
           <div className="travel-region-path"><Compass size={17} weight="duotone" /><button onClick={showWorld}>世界</button><span>/</span><select aria-label="选择国家或地区" value={browseCountry} disabled={!countries.length} onChange={event => browseAreas(event.target.value, null, true)}><option value="" disabled>选择国家 / 地区</option>{countryOptions.map(country => <option key={country.region.id} value={country.region.countryCode}>{country.place}</option>)}</select>{parentArea && <><span>/</span><button onClick={() => browseAreas(browseCountry, null, true)}>{parentArea.place} ↑</button></>}</div>
-          {boundaryError ? <button className="travel-region-retry" onClick={() => countries.length ? browseAreas(browseCountry, parentArea) : setBoundaryAttempt(value => value + 1)}>加载失败，点击重试</button> : boundaryLoading ? <span role="status">正在展开区域…</span> : !!areas.length && <select aria-label="选择旅行行政区域" value="" onChange={event => { const area = areas.find(item => item.region.id === event.target.value); if (area) chooseCity(area); }}><option value="" disabled>{datasetLabel} · {areas.length} 个区域</option>{areas.map(area => <option key={area.region.id} value={area.region.id}>{area.place}</option>)}</select>}
+          {boundaryError ? <button className="travel-region-retry" onClick={() => countries.length ? browseAreas(browseCountry, parentArea) : setBoundaryAttempt(value => value + 1)}>加载失败，点击重试</button> : boundaryLoading ? <span role="status">加载地点中…</span> : !!areas.length && <select aria-label="选择旅行地点" value="" onChange={event => { const area = areas.find(item => item.region.id === event.target.value); if (area) chooseCity(area); }}><option value="" disabled>选择地点</option>{areas.map(area => <option key={area.region.id} value={area.region.id}>{area.place}</option>)}</select>}
         </div>
-        {locating && <div className="travel-candidate" role="status"><Compass size={20} /><span>正在确认旅行区域…</span></div>}
+        {locating && <div className="travel-candidate" role="status"><Compass size={20} /><span>找地点中…</span></div>}
         {!locating && candidate && !editing && (!picking || hasCities(candidate)) && <div className="travel-candidate"><MapPin size={20} /><span>{candidate.place}<small>{regionLevelLabel(candidate.region)}</small></span><button disabled={backupBusy} onClick={() => picking ? pick(candidate) : beginRecord(candidate)}>记录这里</button>{hasCities(candidate) && <button onClick={() => { setCandidate(null); browseAreas('CHN', candidate, true); }}>查看城市</button>}<button className="travel-icon-button" aria-label="关闭地点" onClick={() => setCandidate(null)}><X size={17} /></button></div>}
       </section>
 
@@ -347,13 +346,13 @@ export default function JournalWorkspace({ cloud, initialRows }) {
           <div className="travel-place-heading"><div><h1>{selected.place}</h1><p>{selected.country}{selected.region?.level && <><span>·</span>{regionLevelLabel(selected.region)}</>}<span>·</span>{formatTravelDates(selected)}</p></div>{selected.isExample && <span className="travel-example-label">示例旅程</span>}</div>
           {cityRecords.length > 1 && <nav className="travel-city-trips" aria-label={`${selected.place}的旅行记录`}>{cityRecords.map(record => <button key={record.id} className={record.id === selected.id ? 'is-active' : ''} onClick={() => select(record.id)} aria-current={record.id === selected.id ? 'true' : undefined}><span>{record.title}</span><small>{formatTravelDates(record)}</small></button>)}</nav>}
           <TravelDiary key={selected.id} record={selected} activeDayId={diaryDayId} onSelectDay={setDiaryDayId} onEdit={editSelected} disabled={backupBusy} onViewPhotos={(photos, index, label) => setViewer({ photos, index, label })} />
-          <footer className="travel-journal-footer"><button className="travel-outline-button" onClick={() => editSelected()} disabled={backupBusy}><PencilSimpleLine size={20} /> 编辑日记</button><span><Check size={19} />{selected.isExample ? '示例记录' : cloud ? '已存云端' : '仅本次预览'}</span></footer>
+          <footer className="travel-journal-footer"><button className="travel-outline-button" onClick={() => editSelected()} disabled={backupBusy}><PencilSimpleLine size={20} /> 编辑日记</button><span><Check size={19} />{selected.isExample ? '示例记录' : cloud ? '已保存' : '仅本次预览'}</span></footer>
           <button className="travel-city-add" onClick={() => beginRecord(selected.region ? selected : undefined)} disabled={backupBusy}><Plus size={17} /> 在{selected.place}再记一段</button>
         </> : <JournalCover candidate={candidate} picking={picking} disabled={backupBusy || locating}
           onStart={() => picking ? pick(candidate) : beginRecord(candidate)} />}
       </aside>
     </div>
-    {backupBusy && <div className="travel-toast" role="status">{progress || '正在整理手帐备份…'}</div>}
+    {backupBusy && <div className="travel-toast" role="status">{progress || '正在整理备份…'}</div>}
     {!backupBusy && toast && <div className="travel-toast" role="status"><Check size={19} />{toast}</div>}
     {editing && draft && <RecordEditor cloud={!!cloud} conflict={conflict} progress={progress} draft={draft} initialDayId={editorTarget.dayId} initialEntryId={editorTarget.entryId} onChange={setDraft} onSave={save} onClose={() => { setEditing(false); setDraft(null); }} onPickPosition={dayId => { setEditorTarget({ dayId, entryId: '' }); setEditing(false); setPicking(true); }} busy={saving} error={saveError} />}
     {tab === 'list' && <TravelList records={visible} onClose={() => setTab('map')} onSelect={select} onAdd={() => beginRecord()} />}

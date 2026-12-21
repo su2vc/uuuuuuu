@@ -49,7 +49,7 @@ export async function pack(records, signal) {
   }
   // Identical content must have the same key when retrying a lost commit response.
   const manifest = new Blob([JSON.stringify({ schemaVersion: 3, records: rows })], { type: 'application/json' });
-  if (manifest.size > MANIFEST_LIMIT) throw new Error('旅行清单超过 32 MB，请分批备份。');
+  if (manifest.size > MANIFEST_LIMIT) throw new Error('手帐记录太多了，请分批备份。');
   return { manifest, files };
 }
 

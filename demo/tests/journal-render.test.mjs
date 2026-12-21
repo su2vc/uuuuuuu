@@ -18,6 +18,13 @@ test('the journal shows storage usage only in its private cloud session', async 
     assert.doesNotMatch(local, /世界很大，慢慢走|选一座去过的城市|写下那天的故事/);
     assert.match(local, /选择旅行地点/);
     assert.match(local, /journal-cover.webp/);
+    const { JournalGate } = await vite.ssrLoadModule('/src/pages/travel-journal/JournalGate.jsx');
+    const gate = renderToStaticMarkup(createElement(JournalGate));
+    assert.match(gate, /aria-label="暗号"/);
+    assert.doesNotMatch(gate, /placeholder=|输入暗号/);
+    assert.match(gate, /type="password"/);
+    assert.match(gate, /打开手帐/);
+    assert.doesNotMatch(gate, /云端|管理密码|打开我的旅程/);
     const { JournalCover } = await vite.ssrLoadModule('/src/pages/travel-journal/JournalCover.jsx');
     const picking = renderToStaticMarkup(createElement(JournalCover, { picking: true }));
     assert.match(picking, /旅程从哪里开始/);
@@ -34,7 +41,8 @@ test('the journal shows storage usage only in its private cloud session', async 
     assert.match(online, /选择旅行地点/);
     assert.match(online, /travel-map-outline/);
     assert.match(online, /1\.0 MiB/);
-    assert.match(online, /公网流量/);
+    assert.match(online, /导出包含全部照片和视频/);
+    assert.doesNotMatch(online, /云端|公网流量|管理密码/);
     assert.doesNotMatch(online, /临时预览/);
   } finally {
     await vite.close();

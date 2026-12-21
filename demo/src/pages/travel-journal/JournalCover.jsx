@@ -8,12 +8,12 @@ export function JournalCover({ candidate, picking, disabled, onStart }) {
     <img src={illustration} alt="" width="564" height="376" decoding="async" fetchPriority="low" />
     <div className="travel-cover-copy">
       <div className="travel-cover-kicker">
-        {candidate ? '选中的地点' : selecting ? '选择地点' : '手帐 · 第一页'}
+        {candidate ? '这里' : selecting ? '选择地点' : '手帐 · 第一页'}
       </div>
       {(candidate || selecting) && <>
         <h1>{candidate ? candidate.place : '旅程从哪里开始？'}</h1>
         <p>{candidate ? candidate.country + ' · ' + regionLevelLabel(candidate.region)
-          : '搜索地名，或在地图上选择国家和地区。'}</p>
+          : '搜索地名，或者在地图上选一选。'}</p>
       </>}
       {!selecting && <button className="travel-cover-action" disabled={disabled} onClick={onStart}>
         {candidate ? <PencilSimpleLine size={20} /> : <MapPin size={20} weight="duotone" />}

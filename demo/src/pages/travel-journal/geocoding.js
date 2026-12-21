@@ -60,9 +60,9 @@ function requestJSON(path, parameters, { signal, fetcher = fetch } = {}) {
     signal?.throwIfAborted();
     lastRequestAt = Date.now();
     const response = await fetcher(`https://nominatim.openstreetmap.org/${key}`, { signal });
-    if (!response.ok) throw new Error('城市边界服务暂时不可用，请稍后重试。');
+    if (!response.ok) throw new Error('暂时搜不到地点，稍后再试试。');
     const data = await response.json();
-    if (data.error) throw new Error('这里暂时没有可用的城市边界，请点击城市名称或搜索城市。');
+    if (data.error) throw new Error('没找到这个地方，试试其他名字吧。');
     cache.set(key, data);
     return data;
   });
@@ -72,7 +72,7 @@ function requestJSON(path, parameters, { signal, fetcher = fetch } = {}) {
 
 export async function searchPlaces(query, options = {}) {
   const text = query.trim();
-  if (text.length < 2) throw new Error('请输入至少两个字的国家、省份或城市名称。');
+  if (text.length < 2) throw new Error('输入至少两个字试试吧。');
   const data = await requestJSON('search', { q: text, layer: 'address', limit: '10' }, options);
   return normalizeSearchResults(data).slice(0, 5);
 }

@@ -1,6 +1,5 @@
 .travel-diary { min-width: 0; }
 .travel-diary-title { margin: 0 0 20px; }
-.travel-diary-title > span { display: block; color: #a98e70; font-size: 10px; letter-spacing: 3px; margin-bottom: 9px; }
 .travel-diary-title h2 { margin: 0; font: 600 28px/1.45 var(--travel-display); color: #705139; overflow-wrap: anywhere; }
 .travel-diary-navigation { display: flex; align-items: stretch; gap: 8px; min-width: 0; margin-bottom: 20px; padding-bottom: 7px; border-bottom: 1px solid #e2d4b9; }
 .travel-diary-tabs { position: relative; display: flex; flex: 1; min-width: 0; gap: 7px; overflow-x: auto; padding: 3px 2px 7px; scrollbar-width: thin; scrollbar-color: #d7bea3 transparent; }
@@ -86,8 +85,6 @@
   .travel-journal-panel .travel-place-heading { min-height: auto; margin: 0 0 16px; }
   .travel-diary-title { margin-bottom: 13px; }
   .travel-diary-title h2 { font-size: 26px; }
-  .travel-diary-title > span { margin-bottom: 6px; }
-  .travel-journal-panel:not(.is-expanded) .travel-diary-title > span { display: none; }
   .travel-journal-panel:not(.is-expanded) .travel-diary-title h2 { font-size: 20px; }
   .travel-journal-panel.is-expanded .travel-diary { margin-top: 3px; }
   .travel-diary-navigation { gap: 7px; }

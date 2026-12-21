@@ -62,7 +62,7 @@ export function validateDiaryDate(date) {
 }
 
 function cleanPhotos(photos, usedPhotoIds) {
-  if (!Array.isArray(photos) || photos.length > PHOTO_LIMIT) throw new Error(`每个时间节点最多保存 ${PHOTO_LIMIT} 个影像文件。`);
+  if (!Array.isArray(photos) || photos.length > PHOTO_LIMIT) throw new Error(`每条日记最多放 ${PHOTO_LIMIT} 张照片或视频。`);
   return photos.map(photo => {
     if (!photo || typeof photo.id !== 'string' || !photo.id || usedPhotoIds.has(photo.id)) throw new Error('照片编号无效或重复。');
     usedPhotoIds.add(photo.id);
@@ -95,7 +95,7 @@ export function cleanDiaryDays(days) {
     if (dates.has(day.date)) throw new Error('同一天的记录请放在同一个日期下。');
     dates.add(day.date);
     const entries = day.entries.map(entry => {
-      if (!entry) throw new Error('日记节点无效。');
+      if (!entry) throw new Error('有一条日记无法读取。');
       useId(entry.id, '记录');
       const time = entry.time ?? '';
       if (typeof time !== 'string' || (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))) throw new Error('请填写有效的时间。');

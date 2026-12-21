@@ -36,9 +36,9 @@ export const MapPanel = forwardRef(function MapPanel(props, ref) {
   return <div className="travel-map-frame">
     <WorldOutline />
     {failed ? <div className="travel-map-status is-error" role="alert">
-      地图暂时无法打开，可用区域菜单记录。
+      地图没打开，可以先从菜单选地点。
       <button onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>重试</button>
-    </div> : <div className="travel-map-status" role="status">正在展开世界地图…</div>}
-    {props.adding && <div className="travel-pick-hint"><button onClick={props.onCancelPick} aria-label="取消区域选择">×</button>取消区域选择</div>}
+    </div> : <div className="travel-map-status" role="status">地图加载中…</div>}
+    {props.adding && <div className="travel-pick-hint"><button onClick={props.onCancelPick} aria-label="取消选地点">×</button>取消选地点</div>}
   </div>;
 });

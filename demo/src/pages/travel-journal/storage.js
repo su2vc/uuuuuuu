@@ -42,7 +42,7 @@ export function decodeBackup(text) {
     if (backup.schemaVersion === 1) return cleanRecord({ ...record, days: undefined, photos: (record.photos || []).map(decodePhoto) });
     if (!Array.isArray(record.days)) throw new Error('备份中的日记日期无效。');
     return cleanRecord({ ...record, days: record.days.map(day => {
-      if (!day || !Array.isArray(day.entries)) throw new Error('备份中的日记节点无效。');
+      if (!day || !Array.isArray(day.entries)) throw new Error('备份中有一条日记无法读取。');
       return { ...day, entries: day.entries.map(entry => {
         if (!entry || !Array.isArray(entry.photos)) throw new Error('备份中的日记照片无效。');
         return { ...entry, photos: entry.photos.map(decodePhoto) };

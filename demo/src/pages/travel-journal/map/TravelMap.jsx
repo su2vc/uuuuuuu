@@ -78,7 +78,7 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
       current.getCanvas().setAttribute('aria-label', '旅行地图，使用方向键移动，加减键缩放');
       current.getCanvas().setAttribute('tabindex', '0');
       timer = window.setTimeout(() => {
-        if (!disposed && !painted) { setLoading(false); setError('地图加载较慢，请检查网络后重试。'); }
+        if (!disposed && !painted) { setLoading(false); setError('地图加载有点慢，再试试吧。'); }
       }, 10000);
 
       const renderPins = () => {
@@ -238,7 +238,7 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
         if (disposed || painted || !event.error) return;
         clearTimeout(timer);
         setLoading(false);
-        setError('地图暂时无法打开，可用区域菜单记录。');
+        setError('地图没打开，可以先从菜单选地点。');
       });
       const countryAt = point => current.queryRenderedFeatures(point, { layers: ['travel-country-areas'] })[0];
       const highlightCountry = id => {
@@ -289,7 +289,7 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
       });
     } catch {
       setLoading(false);
-      setError('当前浏览器无法打开地图，请启用图形加速后重试。');
+      setError('地图打不开，试试开启浏览器的图形加速。');
     }
     const resize = new ResizeObserver(() => current?.resize());
     resize.observe(element.current);
@@ -315,9 +315,9 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
   return <div className={`travel-map-frame${adding ? ' is-picking' : ''}`}>
     <div className="travel-map-canvas" ref={element} />
     {loading || error ? <WorldOutline /> : !adding && <WorldArt mapRef={map} pins={pins} records={records} />}
-    {loading && <div className="travel-map-status" role="status"><Compass size={20} /> 正在展开世界地图…</div>}
+    {loading && <div className="travel-map-status" role="status"><Compass size={20} /> 地图加载中…</div>}
     {error && <div className="travel-map-status is-error" role="alert"><span>{error}</span><button onClick={() => setAttempt(value => value + 1)}><ArrowClockwise size={16} /> 重试</button></div>}
-    {adding && <div className="travel-pick-hint" role="status">{hoveredCity || '选择国家，再点击想记录的区域'}<button onClick={onCancelPick} aria-label="取消区域选择"><X size={17} /></button></div>}
+    {adding && <div className="travel-pick-hint" role="status">{hoveredCity || '先选国家，再点想记录的地方'}<button onClick={onCancelPick} aria-label="取消选地点"><X size={17} /></button></div>}
     {!adding && hoveredCity && <div className="travel-hover-region" aria-live="polite">{hoveredCity}</div>}
     <div className="travel-map-bottom">
       <div className="travel-map-tools">

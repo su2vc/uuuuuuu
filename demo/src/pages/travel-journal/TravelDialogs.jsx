@@ -25,7 +25,7 @@ export function TravelList({ records, onSelect, onClose, onAdd }) {
       if (pressedOutside.current && isBackdrop(event)) onClose();
       pressedOutside.current = false;
     }}>
-    <header className="travel-dialog-header"><div><span className="travel-eyebrow">每一段路，都算数</span><h2>我的旅程</h2></div><button ref={close} className="travel-icon-button" onClick={onClose} aria-label="关闭旅程列表"><X size={22} /></button></header>
+    <header className="travel-dialog-header"><h2>我的旅程</h2><button ref={close} className="travel-icon-button" onClick={onClose} aria-label="关闭旅程列表"><X size={22} /></button></header>
     <div className="travel-list-rows">{records.map(record => <button className="travel-list-row" key={record.id} onClick={() => onSelect(record.id)}>
       {record.photos[0] ? <TravelImage src={record.photos[0].displaySrc} alt="" /> : <span className="travel-list-image"><MapPin size={28} /></span>}
       <span><small>{record.place} · {record.country}{record.isExample ? ' · 示例' : ''}</small><strong>{record.title}</strong><time>{formatTravelDates(record)}</time></span><ArrowRight size={20} />
@@ -68,6 +68,6 @@ export function PhotoViewer({ photos, initialIndex = 0, label = '旅行回忆', 
   return <dialog className="travel-photo-viewer" ref={dialog} onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={event => { if (event.target.tagName === 'VIDEO') return; if (event.key === 'ArrowRight') { event.preventDefault(); step(1); } if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); } }}>
     <header><span>{photo.context || label} <small>{index + 1} / {photos.length}</small></span><button ref={close} className="travel-icon-button" aria-label="关闭影像" onClick={onClose}><X size={24} /></button></header>
     <div className="travel-photo-viewer-stage"><button className="travel-gallery-arrow" aria-label="上一个影像" onClick={() => step(-1)} disabled={photos.length < 2}><ArrowLeft size={24} /></button>{photo.poster ? <ClipPlayer photo={photo} /> : <TravelImage src={photo.displaySrc} alt={photo.caption || '旅行照片'} />}<button className="travel-gallery-arrow" aria-label="下一个影像" onClick={() => step(1)} disabled={photos.length < 2}><ArrowRight size={24} /></button></div>
-    <p><PencilSimpleLine size={18} />{photo.caption || '想起了那个时候。'}</p>
+    {photo.caption && <p><PencilSimpleLine size={18} />{photo.caption}</p>}
   </dialog>;
 }

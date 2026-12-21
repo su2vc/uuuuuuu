@@ -35,7 +35,7 @@ export function createBoundaryService({ baseURL, catalog, fetcher = fetch }) {
     const url = `${baseURL}${path}?v=${encodeURIComponent(catalog.revision)}`;
     const request = fetcher(url, { signal: controller.signal, cache: 'force-cache' })
       .then(response => {
-        if (!response.ok) throw new Error('区域数据加载失败，请重试。');
+        if (!response.ok) throw new Error('地图没加载出来，再试试吧。');
         return response.json();
       })
       .then(data => {

@@ -194,6 +194,7 @@
 .travel-photo-viewer > header { display: flex; justify-content: space-between; align-items: center; padding: 17px 23px; font: 600 23px var(--travel-display); }
 .travel-photo-viewer header small { font: 12px "PingFang SC", sans-serif; margin-left: 12px; color: #9b886e; }
 .travel-photo-viewer-stage { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 0 22px; }
+.travel-photo-viewer-stage:last-child { padding-bottom: 22px; }
 .travel-photo-viewer-stage img { display: block; min-width: 0; max-width: calc(100% - 96px); max-height: calc(100dvh - 190px); object-fit: contain; }
 .travel-gallery-arrow { display: grid; place-items: center; width: 35px; min-height: 44px; flex: 0 0 auto; }
 .travel-photo-viewer > p { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 19px 30px 22px; font: 19px/1.5 var(--travel-display); }

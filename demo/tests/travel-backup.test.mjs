@@ -188,7 +188,7 @@ test('partial uploads stay invisible, retry skips completed bytes, other devices
   storage.set(writes[0], new Blob(['wrong']));
   await assert.rejects(second.materialize(), /不完整/);
   storage.set(writes.at(-1), new Blob(['{}']));
-  await assert.rejects(connect().list(), /校验失败/);
+  await assert.rejects(connect().list(), /日记没能完整读取/);
 });
 
 test('verifying a lost commit response and saving unchanged rows never duplicate a revision', async () => {

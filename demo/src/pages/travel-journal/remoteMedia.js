@@ -3,7 +3,7 @@
 export class RemoteMedia {
   constructor({ hash, type, size }, sign) {
     if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash) || !Number.isSafeInteger(size) || size <= 0) {
-      throw new Error('云端影像引用无效。');
+      throw new Error('照片或视频无法读取。');
     }
     this.hash = hash;
     this.type = type;
@@ -34,7 +34,7 @@ export function bindImage(element, source) {
   const load = () => {
     observer?.disconnect();
     source.url().then(url => { if (active) element.src = url; })
-      .catch(() => { if (active) element.alt = '影像暂时无法加载'; });
+      .catch(() => { if (active) element.alt = '照片暂时打不开'; });
   };
   const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
     if (entries.some(item => item.isIntersecting)) load();

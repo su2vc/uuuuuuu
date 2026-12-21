@@ -30,7 +30,7 @@ async function openJournal(password, signal) {
 
 export default function TravelJournalPage() {
   const { session, restoring, pending, error, submit } = useManagementLogin(journalCache, openJournal);
-  if (restoring) return <div style={paper} className="travel-page travel-lock" role="status">正在读取云端…</div>;
+  if (restoring) return <div style={paper} className="travel-page travel-lock" role="status">打开手帐中…</div>;
   if (endpoint && !session) return <div style={paper}><JournalGate submit={submit} busy={pending} error={error} /></div>;
   return <>
     <ThemeMusic/>

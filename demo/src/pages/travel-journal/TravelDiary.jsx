@@ -15,11 +15,11 @@ export function TravelDiary({ record, activeDayId, onSelectDay, onEdit, onViewPh
   }))) || [];
   const cover = frames[0];
   return <section className="travel-diary" aria-label={`${record.place}的旅行日记`}>
-    <header className="travel-diary-title"><span>旅 行 日 记</span><h2>{record.title}</h2></header>
+    <header className="travel-diary-title"><h2>{record.title}</h2></header>
     <DiaryTabs prefix={prefix} days={days} activeId={day?.id} onSelect={onSelectDay} disabled={disabled} onAdd={() => onEdit(day?.id, 'new-day')} />
     {day ? <div className="travel-diary-day" key={day.id} id={`${prefix}-panel-${encodeURIComponent(day.id)}`} role="tabpanel" aria-labelledby={`${prefix}-tab-${encodeURIComponent(day.id)}`} tabIndex={0}>
-      <div className="travel-diary-date"><time dateTime={day.date || undefined}>{formatDiaryDate(day.date)}</time><span>{day.entries.length} 段记忆{frames.length > 0 && ` · ${frames.length} 个影像`}</span></div>
-      {cover && <button className="travel-day-print" type="button" onClick={() => onViewPhotos(frames, 0)} aria-label={`翻看当天的 ${frames.length} 个影像`}>
+      <div className="travel-diary-date"><time dateTime={day.date || undefined}>{formatDiaryDate(day.date)}</time><span>{day.entries.length} 段记忆{frames.length > 0 && ` · 照片/视频 ${frames.length}`}</span></div>
+      {cover && <button className="travel-day-print" type="button" onClick={() => onViewPhotos(frames, 0)} aria-label={`翻看当天的照片和视频，共 ${frames.length} 个`}>
         <TravelImage src={cover.displaySrc} alt={cover.caption || '当日影像'} decoding="async" />
         {cover.poster && <span className="travel-clip-mark">▶ {clipTime(cover.duration)}</span>}
         <span className="travel-print-caption">{cover.time && <time>{cover.time}</time>}<span>{cover.caption || record.place}</span><small>1 / {frames.length}</small></span>
@@ -28,7 +28,7 @@ export function TravelDiary({ record, activeDayId, onSelectDay, onEdit, onViewPh
         const offset = entry.photos[0]?.id === cover?.id && cover ? 1 : 0;
         const thumbnails = entry.photos.slice(offset);
         return <li key={entry.id} style={{ '--entry-delay': `${Math.min(index * 35, 210)}ms` }}>
-        <div className="travel-diary-time">{entry.time ? <time dateTime={day.date ? `${day.date}T${entry.time}` : undefined}>{entry.time}</time> : <span>时间待补</span>}<i aria-hidden="true" /></div>
+        <div className="travel-diary-time">{entry.time ? <time dateTime={day.date ? `${day.date}T${entry.time}` : undefined}>{entry.time}</time> : <span>未填时间</span>}<i aria-hidden="true" /></div>
         <article className="travel-diary-moment">
           <button className="travel-diary-edit-entry" type="button" aria-label={`编辑${formatDiaryDate(day.date)}${entry.time || '这条'}记录`} disabled={disabled} onClick={() => onEdit(day.id, entry.id)}><PencilSimpleLine size={17} /></button>
           {entry.note && <div className="travel-diary-note">{entry.note.split('\n').map((line, lineIndex) => line ? <p key={lineIndex}>{line}</p> : <br key={lineIndex} />)}</div>}
@@ -37,7 +37,7 @@ export function TravelDiary({ record, activeDayId, onSelectDay, onEdit, onViewPh
             {photo.poster && <i className="travel-clip-mark">▶ {clipTime(photo.duration)}</i>}
             {photoIndex === 3 && thumbnails.length > 4 && <span>+{thumbnails.length - 4}</span>}
           </button>)}</div>}
-          {offset === 1 && <button type="button" className="travel-print-link" onClick={() => onViewPhotos(entry.photos, 0)}>{cover.poster ? '播放页首视频' : '查看页首照片'} ↗</button>}
+          {offset === 1 && <button type="button" className="travel-print-link" onClick={() => onViewPhotos(entry.photos, 0)}>{cover.poster ? '播放视频' : '看照片'} ↗</button>}
           {!entry.note && !entry.photos.length && <button className="travel-diary-unwritten" type="button" onClick={() => onEdit(day.id, entry.id)} disabled={disabled}><PencilSimpleLine size={18} /> 写下这一刻</button>}
         </article>
       </li>;
