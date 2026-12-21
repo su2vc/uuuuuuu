@@ -7,12 +7,12 @@ import { EntryBlocked } from '../entry/EntryBlocked.jsx';
 import { KeepsakeAudioProvider } from '../shared/audio/KeepsakeSound.jsx';
 import { pageHash } from '../shared/navigation.js';
 import { pages } from './pageRegistry.js';
-import { activePage } from './pageAccess.js';
+import { activePage, rememberPageEntry, restorePageEntry } from './pageAccess.js';
 
 // Register once. Locked and unrelated pages do not load their bundles.
 const components = new Map(pages.map(page => [page.id, lazy(page.load)]));
 export function App() {
-  const [entry, setEntry] = useState(null);
+  const [entry, setEntry] = useState(() => restorePageEntry(window.location.hash));
   const [hash, setHash] = useState(() => window.location.hash);
   const page = activePage(entry, hash);
   const themed = page?.id !== 'album-editor';
@@ -23,6 +23,7 @@ export function App() {
     const navigate = () => {
       const nextHash = window.location.hash;
       // Returning to the entrance or changing pages requires a new password.
+      if (!restorePageEntry(nextHash)) rememberPageEntry(null);
       setEntry(current => activePage(current, nextHash) ? current : null);
       setHash(nextHash);
     };
@@ -38,12 +39,18 @@ export function App() {
     document.title = page ? `${page.title} · uu` : 'uu';
   }, [page]);
 
+  useEffect(() => {
+    rememberPageEntry(entry);
+  }, [entry]);
+
   const unlock = ({ pageId }) => {
     const nextHash = pageHash(pageId);
-    // Passwords and unlock state stay in memory; the URL contains only a page ID.
+    // Only the selected page ID is kept in sessionStorage for refresh.
+    const nextEntry = { pageId, enteredAt: new Date() };
+    rememberPageEntry(nextEntry);
     if (window.location.hash !== nextHash) window.history.pushState(null, '', nextHash);
     setHash(nextHash);
-    setEntry({ pageId, enteredAt: new Date() });
+    setEntry(nextEntry);
   };
 
   const view = !page ? <EntryGate onUnlock={unlock}/> : (

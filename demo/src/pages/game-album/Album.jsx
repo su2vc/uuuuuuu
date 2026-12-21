@@ -7,11 +7,11 @@ import { formatPlayPeriod } from './playPeriod.js';
 import { useKeepsakeAudio } from '../../shared/audio/KeepsakeSound.jsx';
 import { pageHash, parsePageHash } from '../../shared/navigation.js';
 export function Album({
-  content, previewGame
+  content, previewGame, initialGame, syncRoute = !previewGame
 }) {
   const games = content.games;
   const audio = useKeepsakeAudio();
-  const initial = Math.max(0, games.findIndex(g => g.id === previewGame));
+  const initial = Math.max(0, games.findIndex(g => g.id === (previewGame || initialGame)));
   const [{ selected, direction }, setPage] = useState({ selected: initial, direction: 0 }),
     [viewer, setViewer] = useState(null),
     [indexOpen, setIndexOpen] = useState(false),
@@ -31,7 +31,7 @@ export function Album({
     setPage({ selected: index, direction: Math.sign(index - selectedRef.current) });
     selectedRef.current = index;
     setVisitedIds(previous => new Set(previous).add(games[index].id));
-    if (!previewGame) history.replaceState(null, '', pageHash('game-album', [games[index].id]));
+    if (syncRoute) history.replaceState(null, '', pageHash('game-album', [games[index].id]));
   };
   useLayoutEffect(() => {
     if (panel.current) panel.current.scrollTop = scrolls.current[selected] || 0;
@@ -43,8 +43,8 @@ export function Album({
     audio.play('page');
   }, [selected, audio.play]);
   useEffect(() => {
-    if (previewGame) return;
-    history.replaceState(null, '', pageHash('game-album', [games[0].id]));
+    if (!syncRoute) return;
+    history.replaceState(null, '', pageHash('game-album', [games[selectedRef.current].id]));
     const hash = () => {
       const { pageId, segments } = parsePageHash(location.hash);
       if (pageId !== 'game-album') return;
@@ -53,7 +53,7 @@ export function Album({
     };
     window.addEventListener('hashchange', hash);
     return () => window.removeEventListener('hashchange', hash);
-  }, [games, previewGame]);
+  }, [games, syncRoute]);
   const toggleVideos = () => setExpandedVideoIds(previous => {
     const next = new Set(previous);
     if (next.has(game.id)) next.delete(game.id);

@@ -31,7 +31,7 @@ export default function Preview({ content, game, birthday, close, tour, theme, o
           stage === 'travel' ? <Suspense fallback={<div className="loading">…</div>}><JournalPreview/></Suspense> :
           stage === 'box' ? <Suspense fallback={<div className="loading">…</div>}>
             <Box previewGreeting onComplete={()=>setStage('album')}/>
-          </Suspense> : <Album content={content} previewGame={game}/>}
+          </Suspense> : <Album content={content} previewGame={game} syncRoute={false}/>}
       </ErrorBoundary>
       {tour && (stage === 'box' || stage === 'album') && <KeepsakeSoundToggle/>}
     </Theme>
