@@ -1,5 +1,5 @@
 // Public, infrequently changing data only. Never store authenticated responses here.
-export const PUBLIC_CACHE_TTL = 10 * 60 * 1000;
+export const PUBLIC_CACHE_TTL = 60 * 60 * 1000;
 
 export function readPublicCache(key, validate, storage) {
   try {
