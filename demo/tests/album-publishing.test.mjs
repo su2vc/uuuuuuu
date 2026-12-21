@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { runAlbum } from '../fc/album-video/catalog.mjs';
 import { prefix, current } from '../fc/album-video/versions.mjs';
 import { migrate } from '../fc/album-video/migrate.mjs';
-import { loadVideoCatalog, readPublished, isClip } from '../src/pages/game-album/videoCatalog.js';
+import { albumCacheKey, cachedAlbum, loadVideoCatalog, readPublished, refreshPublishedAlbum, rememberAlbum, isClip } from '../src/pages/game-album/videoCatalog.js';
+import { PUBLIC_CACHE_TTL } from '../src/shared/publicCache.js';
 import { draftFor, diffDraft } from '../src/pages/game-album/editor/draft.js';
 
 const source = JSON.parse(await readFile(new URL('../public/content.json', import.meta.url)));
@@ -90,6 +91,43 @@ test('编辑室保存资料、笔记、相片、视频和彩蛋后，重新进�
   assert.deepEqual(after.settings, edited.settings);
   const others = album => album.games.filter(g => g.id !== 'split');
   assert.deepEqual(others(content), others(source));
+});
+
+test('访客缓存命中不请求 OSS，过期仅核对版本，更新后才下载新快照', async () => {
+  const oss = storage();
+  await migrate(oss, source, true);
+  const entries = new Map();
+  const local = { getItem: key => entries.get(key), setItem: (key, value) => entries.set(key, value) };
+  const requests = [];
+  const send = (url, options) => { requests.push(url); return oss.send(url, options); };
+  const visit = () => refreshPublishedAlbum(undefined, { send, storage: local });
+  const expire = () => {
+    const saved = JSON.parse(entries.get(albumCacheKey));
+    saved.checkedAt -= PUBLIC_CACHE_TTL + 1;
+    entries.set(albumCacheKey, JSON.stringify(saved));
+  };
+  const first = await visit();
+  assert.equal(requests.length, 2);
+  assert.deepEqual(cachedAlbum(local).value.content, source);
+  assert.deepEqual(await visit(), first);
+  assert.equal(requests.length, 2);
+  expire();
+  assert.deepEqual(await visit(), first);
+  assert.equal(requests.length, 3);
+  assert.match(requests.at(-1), /revisions\.log$/);
+  const next = await runAlbum(oss, save(first.revision, greeting('新版本')));
+  expire();
+  assert.equal((await visit()).content.birthdayTitle, '新版本');
+  assert.equal(requests.length, 5);
+  // The editor immediately updates the same browser's public cache.
+  const saved = await runAlbum(oss, save(next.revision, greeting('再次保存')));
+  rememberAlbum(saved, local);
+  rememberAlbum(first, local);
+  assert.equal((await visit()).content.birthdayTitle, '再次保存');
+  assert.equal(requests.length, 5);
+  expire();
+  await assert.rejects(refreshPublishedAlbum(undefined, { storage: local, send: async () => { throw new Error('offline'); } }));
+  assert.equal(cachedAlbum(local).value.content.birthdayTitle, '再次保存');
 });
 
 test('移除后重新登录可从初始清单恢复照片和特别视频', async () => {

@@ -12,7 +12,7 @@ export function Album({
   const games = content.games;
   const audio = useKeepsakeAudio();
   const initial = Math.max(0, games.findIndex(g => g.id === (previewGame || initialGame)));
-  const [{ selected, direction }, setPage] = useState({ selected: initial, direction: 0 }),
+  const [{ gameId, direction }, setPage] = useState({ gameId: initialGame || games[initial].id, direction: 0 }),
     [viewer, setViewer] = useState(null),
     [indexOpen, setIndexOpen] = useState(false),
     [visitedIds, setVisitedIds] = useState(() => new Set([games[initial].id])),
@@ -20,22 +20,24 @@ export function Album({
   const panel = useRef(null),
     indexButton = useRef(null),
     navigation = useRef(null);
-  const selectedRef = useRef(initial),
+  const selected = Math.max(0, games.findIndex(game => game.id === gameId));
+  const selectedRef = useRef(selected),
     soundedSelection = useRef(initial),
     scrolls = useRef({});
   const game = games[selected];
+  selectedRef.current = selected;
   const choose = index => {
     index = Math.max(0, Math.min(games.length - 1, index));
     if (index === selectedRef.current) return;
-    if (panel.current) scrolls.current[selectedRef.current] = panel.current.scrollTop;
-    setPage({ selected: index, direction: Math.sign(index - selectedRef.current) });
+    if (panel.current) scrolls.current[games[selectedRef.current].id] = panel.current.scrollTop;
+    setPage({ gameId: games[index].id, direction: Math.sign(index - selectedRef.current) });
     selectedRef.current = index;
     setVisitedIds(previous => new Set(previous).add(games[index].id));
     if (syncRoute) history.replaceState(null, '', pageHash('game-album', [games[index].id]));
   };
   useLayoutEffect(() => {
-    if (panel.current) panel.current.scrollTop = scrolls.current[selected] || 0;
-  }, [selected]);
+    if (panel.current) panel.current.scrollTop = scrolls.current[game.id] || 0;
+  }, [game.id]);
   useEffect(() => {
     // Selection changes only after navigation settles. Skip mount and same-game commits.
     if (soundedSelection.current === selected) return;
@@ -44,7 +46,10 @@ export function Album({
   }, [selected, audio.play]);
   useEffect(() => {
     if (!syncRoute) return;
-    history.replaceState(null, '', pageHash('game-album', [games[selectedRef.current].id]));
+    // A bundled backup may not yet contain a newly published game.
+    if (games.some(game => game.id === gameId)) {
+      history.replaceState(null, '', pageHash('game-album', [gameId]));
+    }
     const hash = () => {
       const { pageId, segments } = parsePageHash(location.hash);
       if (pageId !== 'game-album') return;
@@ -53,7 +58,7 @@ export function Album({
     };
     window.addEventListener('hashchange', hash);
     return () => window.removeEventListener('hashchange', hash);
-  }, [games, syncRoute]);
+  }, [games, gameId, syncRoute]);
   const toggleVideos = () => setExpandedVideoIds(previous => {
     const next = new Set(previous);
     if (next.has(game.id)) next.delete(game.id);

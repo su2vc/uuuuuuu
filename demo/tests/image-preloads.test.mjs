@@ -33,6 +33,14 @@ test('sets anonymous CORS before starting an uploaded image request', async () =
   await preloadImageGroups([['photo']], () => 'https://bucket.oss-cn-hongkong.aliyuncs.com/uu-album/photo.webp', TestImage);
 });
 
+test('restored game images have priority over other game artwork', () => {
+  const games = [
+    { id: 'first', character: 'first.png', memories: [] },
+    { id: 'current', character: 'current.png', memories: [{ type: 'gallery', images: [{ src: 'photo.jpg' }] }] },
+  ];
+  assert.deepEqual(imagePreloadGroups({ games, avatars: [] }, 'current'), [['current.png', 'photo.jpg'], ['first.png']]);
+});
+
 test('limits image concurrency, finishes priority images first, and continues after a failed image', async () => {
   const events = [];
   let active = 0;

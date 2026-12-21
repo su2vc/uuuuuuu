@@ -78,8 +78,9 @@ export function PhotoMemory({
   memory,
   onExpand
 }) {
-  const [index, setIndex] = useState(0);
+  const [position, setIndex] = useState(0);
   const items = memory.images;
+  const index = position % items.length;
   const move = delta => setIndex(i => photoIndex(i, delta, items.length));
   const swipe = usePhotoSwipe(items.length, move);
   const deck = useRef(null);
@@ -140,7 +141,7 @@ export function MemoryBoard({
   const { photos, notes, videos } = groupMemories(game.memories);
   const toggle = useRef(null);
   const renderVideo = memory => <div className={`memory-slot slot-${memory.type}`} key={memory.id}>
-    <VideoMemory memory={memory} featured={memory.type === 'featuredVideo'} onExpand={onExpand} />
+    <VideoMemory key={memory.src || memory.poster} memory={memory} featured={memory.type === 'featuredVideo'} onExpand={onExpand} />
   </div>;
   return <div className="memory-board">
     {(photos.length > 0 || notes.length > 0) && <div className={`memory-overview ${photos.length && notes.length ? 'has-photos-and-notes' : ''} overview-${photos[0]?.presentation || 'stack'}`}>

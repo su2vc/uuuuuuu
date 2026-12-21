@@ -1,5 +1,5 @@
-export function imagePreloadGroups(content) {
-  const first = content.games[0];
+export function imagePreloadGroups(content, gameId) {
+  const first = content.games.find(game => game.id === gameId) || content.games[0];
   const seen = new Set();
   const unique = paths => paths.filter(path => path && !seen.has(path) && seen.add(path));
   return [
@@ -11,8 +11,7 @@ export function imagePreloadGroups(content) {
         : memory.type === 'video' || memory.type === 'featuredVideo' ? [memory.poster] : []),
     ]),
     unique([
-      content.games[1]?.character,
-      ...content.games.slice(2).map(game => game.character),
+      ...content.games.filter(game => game !== first).map(game => game.character),
     ]),
   ];
 }

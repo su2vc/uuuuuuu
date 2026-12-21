@@ -3,7 +3,7 @@ import { FilmStrip, ArrowUp, ArrowDown, UploadSimple, Trash, SignOut, CloudArrow
 import { managementCache } from '../../../shared/managementSession.js';
 import { useManagementLogin } from '../../../shared/hooks/useManagementLogin.js';
 import { asset } from '../assets.js';
-import { checkEdition, editorUser, loadVideoCatalog, videoApi, videoRequest } from '../videoCatalog.js';
+import { checkEdition, editorUser, loadVideoCatalog, rememberAlbum, videoApi, videoRequest } from '../videoCatalog.js';
 import { prepareContent } from '../content.js';
 import { Details } from './Fields.jsx';
 import { ThemePanel, useThemeEditor } from './ThemePanel.jsx';
@@ -227,6 +227,7 @@ function Desk({ initial }) {
     if (!checked()) return;
     perform('保存中', async signal => {
       const next = checkEdition(await call({ action: 'saveAlbum', game: gameId, revision, ...patch }, signal));
+      rememberAlbum(next);
       const saved = next.content;
       setRevision(next.revision);
       setContent(saved);
