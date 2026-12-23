@@ -58,6 +58,26 @@ test('invalid or oversized clips, missing posters, and non-image posters are rej
   await assert.rejects(preparePhoto(new Blob(['invalid'], { type: 'video/mp4' })), /识别/);
 });
 
+test('new travel photos have an empty caption regardless of the filename', async t => {
+  const output = picture();
+  const bitmap = { width: 900, height: 1600, close: t.mock.fn() };
+  const canvas = { getContext: () => ({ drawImage() {} }), toBlob: callback => callback(output) };
+  const originalBitmap = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap');
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'createImageBitmap', { configurable: true, value: async () => bitmap });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => canvas } });
+  t.after(() => {
+    if (originalBitmap) Object.defineProperty(globalThis, 'createImageBitmap', originalBitmap);
+    else delete globalThis.createImageBitmap;
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+  });
+  const photo = await preparePhoto(new File(['image'], '1.png', { type: 'image/png' }));
+  assert.equal(photo.caption, '');
+  assert.equal(photo.blob, output);
+  assert.equal(bitmap.close.mock.callCount(), 1);
+});
+
 const origin = 'https://example.com';
 const endpoint = 'https://api.example.com/';
 const password = 'Test-Only-Password1!';

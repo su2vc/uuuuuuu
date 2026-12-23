@@ -14,7 +14,7 @@ export async function preparePhoto(file, signal) {
     if (!context) throw new Error('当前浏览器无法处理照片，请换一张重试。');
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('照片处理失败。')), 'image/webp', 0.86));
-    return { id: crypto.randomUUID(), blob, caption: file.name.replace(/\.[^.]+$/, '') };
+    return { id: crypto.randomUUID(), blob, caption: '' };
   } finally { bitmap.close(); }
 }
 

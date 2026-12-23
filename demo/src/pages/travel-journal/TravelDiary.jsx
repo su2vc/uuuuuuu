@@ -22,7 +22,7 @@ export function TravelDiary({ record, activeDayId, onSelectDay, onEdit, onViewPh
       {cover && <button className="travel-day-print" type="button" onClick={() => onViewPhotos(frames, 0)} aria-label={`翻看当天的照片和视频，共 ${frames.length} 个`}>
         <TravelImage src={cover.displaySrc} alt={cover.caption || '当日影像'} decoding="async" />
         {cover.poster && <span className="travel-clip-mark">▶ {clipTime(cover.duration)}</span>}
-        <span className="travel-print-caption">{cover.time && <time>{cover.time}</time>}<span>{cover.caption || record.place}</span><small>1 / {frames.length}</small></span>
+        <span className="travel-print-caption">{cover.time && <time>{cover.time}</time>}{cover.caption && <span>{cover.caption}</span>}<small>1 / {frames.length}</small></span>
       </button>}
       {day.entries.length ? <ol className="travel-diary-timeline">{sortDiaryEntries(day.entries).map((entry, index) => {
         const offset = entry.photos[0]?.id === cover?.id && cover ? 1 : 0;

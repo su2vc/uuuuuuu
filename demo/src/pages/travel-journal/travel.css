@@ -5,7 +5,7 @@
   --travel-sage: #a4ae87;
   --travel-line: #b7a48a;
   --travel-paper: #fff8ea;
-  --travel-display: "Kaiti SC", "STKaiti", "KaiTi", "LXGW WenKai", serif;
+  --travel-display: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   color: var(--travel-ink);
   background: var(--travel-paper);
   background-image: var(--travel-paper-texture);
@@ -13,9 +13,9 @@
   min-height: 560px;
   display: flex;
   flex-direction: column;
-  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--travel-display);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 500;
 }
 .travel-page *, .travel-dialog *, .travel-photo-viewer * { box-sizing: border-box; }
 .travel-page button, .travel-dialog button, .travel-photo-viewer button { -webkit-tap-highlight-color: transparent; }
@@ -37,9 +37,9 @@
 }
 .travel-brand { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 .travel-brand > svg { color: #798b58; }
-.travel-brand > span { font: 700 27px/1.1 var(--travel-display); letter-spacing: 2px; }
+.travel-brand > span { font: 700 27px/1.1 var(--travel-display); letter-spacing: 0; }
 .travel-header nav { display: flex; align-items: stretch; gap: clamp(24px, 3.1vw, 58px); height: 100%; }
-.travel-header nav button { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 2px; font: 600 19px/1 var(--travel-display); letter-spacing: 1px; white-space: nowrap; }
+.travel-header nav button { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 2px; font: 600 19px/1 var(--travel-display); letter-spacing: 0; white-space: nowrap; }
 .travel-header nav button svg { color: #957b60; }
 .travel-header nav button[aria-current] svg { color: #ab563c; }
 .travel-header nav button[aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 17%; height: 4px; border-radius: 35% 60% 46% 50%; background: #e6b658; transform: rotate(-1.2deg); }
@@ -60,7 +60,7 @@
 .travel-map-canvas { width: 100%; height: 100%; }
 .travel-map-outline { position: absolute; inset: 0; overflow: visible; width: 100%; height: 100%; box-sizing: border-box; z-index: 1; background: #cfe6e5; }
 .travel-map-frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; background-image: var(--travel-paper-texture); opacity: .1; }
-.travel-page .maplibregl-map { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+.travel-page .maplibregl-map { font-family: var(--travel-display); }
 .travel-page .maplibregl-ctrl-attrib { background: #fff8e9e6; font-size: 10px; padding: 0 7px; color: #786853; }
 .travel-page .maplibregl-ctrl-attrib a { color: inherit; }
 .travel-page .maplibregl-ctrl-scale { background: #fff8e9b8; border-color: #77654d; font-size: 10px; }
@@ -70,7 +70,7 @@
 .travel-search-group { flex: 0 1 316px; min-width: 0; position: relative; }
 .travel-search { display: flex; align-items: center; height: 50px; gap: 6px; background: #fffbf2; border: 1px solid #ae9675; border-radius: 35px; box-shadow: 0 3px 0 #7e664414, 0 5px 12px #7254290d; padding: 0 13px 0 17px; }
 .travel-search > button { flex: 0 0 32px; display: grid; place-items: center; height: 38px; }
-.travel-search input { width: 100%; min-width: 0; outline: 0; border: 0; background: none; padding: 7px 3px; color: var(--travel-ink); font: 400 17px/1.2 var(--travel-display); }
+.travel-search input { width: 100%; min-width: 0; outline: 0; border: 0; background: none; padding: 7px 3px; color: var(--travel-ink); font: 500 17px/1.2 var(--travel-display); }
 .travel-search input::placeholder { color: #7c6854; opacity: 1; }
 .travel-search > .travel-search-go { width: 28px; flex-basis: 28px; color: #b79e82; }
 .travel-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 47px; padding: 10px 22px; border: 1px solid #c77e63; border-radius: 30px; background: #df957c; color: #fffdf5; box-shadow: 0 3px 0 #b9795f30; font-size: 15px; font-weight: 600; transition: transform .18s, background .18s, box-shadow .18s; }
@@ -111,8 +111,8 @@
 .travel-pick-hint { position: absolute; z-index: 6; bottom: 155px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 20px; border: 1px solid #ba8d6c; border-radius: 30px; padding: 12px 17px 12px 20px; background: #fff8e9f7; color: #915d42; font-size: 14px; white-space: nowrap; box-shadow: 0 4px 12px #6d543920; }
 .travel-pick-hint button { width: 24px; height: 24px; display: grid; place-items: center; }
 .travel-pin { display: flex; flex-direction: column; align-items: center; width: 94px; padding-bottom: 13px; background: none; color: #5a4632; text-align: center; filter: drop-shadow(1px 3px 2px #51433122); isolation: isolate; }
-.travel-pin-photo { display: grid; place-items: center; width: 70px; height: 76px; padding: 4px 4px 9px; border: 1px solid #9c8465; background: #fffcf4; transform: rotate(-5deg); transition: transform .22s; color: #927259; font: 600 22px var(--travel-display); }
-.travel-pin-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.travel-pin-photo { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; flex: 0 0 auto; width: 70px; height: 76px; padding: 4px 4px 9px; border: 1px solid #9c8465; background: #fffcf4; transform: rotate(-5deg); transition: transform .22s; color: #927259; font: 600 22px var(--travel-display); }
+.travel-pin-photo img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; display: block; }
 .travel-pin-label { display: block; position: relative; margin-top: -8px; margin-left: 19px; padding: 4px 8px; border: 1px solid #8e795c; background: #fff9eb; border-radius: 7px 7px 7px 2px; font: 600 15px/1.15 var(--travel-display); white-space: nowrap; z-index: 1; }
 .travel-pin::after { content: ""; position: absolute; width: 10px; height: 10px; background: #fff8e9; border: 1.5px solid #9a8060; border-radius: 50%; left: calc(50% - 5px); bottom: -5px; }
 .travel-pin.is-selected { z-index: 3; }
@@ -139,7 +139,7 @@
 .travel-hover-region { position: absolute; z-index: 4; bottom: 150px; left: 50%; transform: translateX(-50%); padding: 8px 15px; border: 1px solid #ca9a7c; border-radius: 20px; background: #fff8eaf0; color: #965e45; font-size: 12px; pointer-events: none; white-space: nowrap; }
 .travel-journal-panel { border-left: 1px solid #a38c69; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d8c7a8 transparent; padding: 32px 30px 27px; display: flex; flex-direction: column; }
 .travel-place-heading { position: relative; margin-bottom: 30px; }
-.travel-place-heading h1 { font: 600 49px/1.14 var(--travel-display); letter-spacing: 3px; width: fit-content; padding-bottom: 10px; text-decoration: underline; text-decoration-color: #df957c; text-underline-offset: 11px; text-decoration-thickness: 3px; overflow-wrap: anywhere; }
+.travel-place-heading h1 { font: 700 49px/1.14 var(--travel-display); letter-spacing: 0; width: fit-content; padding-bottom: 10px; text-decoration: underline; text-decoration-color: #df957c; text-underline-offset: 11px; text-decoration-thickness: 3px; overflow-wrap: anywhere; }
 .travel-place-heading p { margin-top: 17px; font-size: 13px; line-height: 1.9; font-variant-numeric: tabular-nums; letter-spacing: .1px; }
 .travel-place-heading p > span { margin: 0 7px; }
 .travel-example-label { color: #a59377; font-size: 10px; display: inline-block; margin-top: 8px; letter-spacing: 2px; }
@@ -149,18 +149,18 @@
 .travel-outline-button:hover { background: #f0e6ce; }
 .travel-mobile-sheet-handle { display: none; }
 .travel-toast { position: fixed; z-index: 70; bottom: 27px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 14px 23px; color: #5b6047; background: #fff8e9; border: 1px solid #a9ad84; border-radius: 30px; box-shadow: 0 5px 20px #5b41241c; max-width: calc(100vw - 30px); font-size: 13px; line-height: 1.6; }
-.travel-dialog, .travel-photo-viewer { --travel-display: "Kaiti SC", "STKaiti", "KaiTi", serif; padding: 0; color: #594735; background: #fff8ea; border: 1px solid #a18b69; border-radius: 14px; box-shadow: 0 18px 65px #39271535; }
-.travel-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 56px); margin: auto; font: 400 14px/1.6 "PingFang SC", "Microsoft YaHei", sans-serif; }
+.travel-dialog, .travel-photo-viewer { --travel-display: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; font-family: var(--travel-display); font-weight: 500; padding: 0; color: #594735; background: #fff8ea; border: 1px solid #a18b69; border-radius: 14px; box-shadow: 0 18px 65px #39271535; }
+.travel-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 56px); margin: auto; font: 500 14px/1.6 var(--travel-display); }
 .travel-dialog::backdrop, .travel-photo-viewer::backdrop { background: #463b2d73; backdrop-filter: blur(4px); }
 .travel-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 25px 29px 20px; border-bottom: 1px solid #e1d5bc; }
-.travel-dialog-header h2 { font: 600 30px/1.4 var(--travel-display); margin: 5px 0 0; }
+.travel-dialog-header h2 { font: 700 30px/1.4 var(--travel-display); margin: 5px 0 0; }
 .travel-eyebrow { color: #9b886d; font-size: 12px; letter-spacing: 1.5px; }
 .travel-icon-button { display: inline-grid; width: 35px; height: 35px; place-items: center; flex: 0 0 auto; border-radius: 50%; }
 .travel-icon-button:hover { background: #ecdcc2; }
 .travel-editor form { display: flex; flex-direction: column; max-height: calc(100dvh - 56px); }
 .travel-editor-body { overflow-y: auto; padding: 23px 29px; scrollbar-width: thin; scrollbar-color: #d9c8ab transparent; }
 .travel-editor label { display: block; color: #7d6a51; font-size: 13px; margin-bottom: 17px; }
-.travel-editor label input, .travel-editor label textarea { display: block; width: 100%; min-width: 0; margin-top: 7px; padding: 11px 13px; border: 1px solid #cbb998; border-radius: 7px; color: #594735; background: #fffdf7; font: 400 15px/1.6 "PingFang SC", sans-serif; }
+.travel-editor label input, .travel-editor label textarea { display: block; width: 100%; min-width: 0; margin-top: 7px; padding: 11px 13px; border: 1px solid #cbb998; border-radius: 7px; color: #594735; background: #fffdf7; font: 500 15px/1.6 var(--travel-display); }
 .travel-editor label textarea { resize: vertical; min-height: 110px; }
 .travel-editor label input::placeholder, .travel-editor label textarea::placeholder { color: #b3a28b; }
 .travel-location-confirmed { display: flex; align-items: center; gap: 10px; color: #7a8664; background: #e8ecd9; padding: 11px 13px; border-radius: 7px; margin-bottom: 21px; }
@@ -192,12 +192,12 @@
 .travel-dialog-footer { padding: 16px 28px 24px; text-align: right; }
 .travel-photo-viewer { width: min(1100px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; background: #fffaef; overflow: hidden; }
 .travel-photo-viewer > header { display: flex; justify-content: space-between; align-items: center; padding: 17px 23px; font: 600 23px var(--travel-display); }
-.travel-photo-viewer header small { font: 12px "PingFang SC", sans-serif; margin-left: 12px; color: #9b886e; }
+.travel-photo-viewer header small { font: 500 12px var(--travel-display); margin-left: 12px; color: #9b886e; }
 .travel-photo-viewer-stage { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 0 22px; }
 .travel-photo-viewer-stage:last-child { padding-bottom: 22px; }
 .travel-photo-viewer-stage img { display: block; min-width: 0; max-width: calc(100% - 96px); max-height: calc(100dvh - 190px); object-fit: contain; }
 .travel-gallery-arrow { display: grid; place-items: center; width: 35px; min-height: 44px; flex: 0 0 auto; }
-.travel-photo-viewer > p { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 19px 30px 22px; font: 19px/1.5 var(--travel-display); }
+.travel-photo-viewer > p { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 19px 30px 22px; font: 500 19px/1.5 var(--travel-display); }
 /* The empty right page becomes a compact horizontal introduction in the phone drawer. */
 .travel-empty-journal { flex: none; margin: auto 0; text-align: center; padding: 16px 0 32px; }
 .travel-empty-journal img { width: min(88%, 300px); height: auto; display: block; margin: 0 auto 30px; }
