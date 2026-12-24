@@ -86,7 +86,7 @@ async function prepareClip(file, type, signal) {
     // The original passes the container and size checks above. A local decoder
     // or canvas failure should not decide whether the file can be stored.
     signal?.throwIfAborted();
-    return { id: crypto.randomUUID(), blob, poster: genericClipPoster(),
+    return { id: crypto.randomUUID(), blob, poster: genericClipPoster(), pendingPoster: true,
       duration: Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null, caption: '' };
   } finally {
     cancel.removeEventListener('abort', fail);

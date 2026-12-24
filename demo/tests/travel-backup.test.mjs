@@ -444,6 +444,7 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
   fallbackTrip.days[0].entries[0].photos = batch.photos;
   const offline = await exportFile([cleanRecord(fallbackTrip)]);
   const [restoredFallback] = await importFile(offline.file);
+  assert.equal(restoredFallback.photos[0].pendingPoster, true);
   const client = simulatedService().connect();
   await client.list();
   await client.write([restoredFallback]);

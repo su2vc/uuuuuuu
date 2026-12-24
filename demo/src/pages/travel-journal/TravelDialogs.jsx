@@ -1,3 +1,4 @@
+import { posterKey, captureOnPlayback, cachedPoster } from './recoverPoster.js';
 import { TravelImage } from './TravelImage.jsx';
 import { RemoteMedia } from './remoteMedia.js';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -40,12 +41,17 @@ function ClipPlayer({ photo }) {
   useEffect(() => {
     const video = player.current;
     let active = true;
+    const key = posterKey(photo);
+    if (key) video.crossOrigin = 'anonymous';
+    const cached = key && cachedPoster(key);
+    const releaseCapture = key && !cached ? captureOnPlayback(video, key) : null;
+    if (cached) video.poster = cached;
     let posterUrl;
     const url = photo.blob instanceof Blob ? URL.createObjectURL(photo.blob) : null;
     if (url) video.src = url;
     else photo.blob.url().then(src => { if (active) video.src = src; })
       .catch(() => { if (active) setFailed('无法获取视频，请检查网络后重新打开。'); });
-    if (photo.displaySrc instanceof RemoteMedia) {
+    if (!cached && photo.displaySrc instanceof RemoteMedia) {
       photo.displaySrc.image().then(blob => {
         if (active) {
           posterUrl = URL.createObjectURL(blob);
@@ -57,6 +63,7 @@ function ClipPlayer({ photo }) {
     document.addEventListener('visibilitychange', pause);
     return () => {
       document.removeEventListener('visibilitychange', pause);
+      releaseCapture?.();
       video.pause();
       video.removeAttribute('src');
       video.load();
@@ -67,13 +74,19 @@ function ClipPlayer({ photo }) {
         URL.revokeObjectURL(posterUrl);
       }
     };
-  }, [photo.blob, photo.displaySrc]);
+  }, [photo.blob, photo.displaySrc, photo.pendingPoster, photo.id, photo.poster]);
   return <>
     <video ref={player} controls playsInline preload="metadata" hidden={Boolean(failed)}
       poster={typeof photo.displaySrc === 'string' ? photo.displaySrc : undefined}
-      aria-label={photo.caption || '旅行视频'} onError={event => setFailed([3, 4].includes(event.currentTarget.error?.code)
+      aria-label={photo.caption || '旅行视频'} onError={event => {
+        const video = event.currentTarget;
+        if (video.hasAttribute('crossorigin') && video.src) {
+          // Playback is more important than canvas access if CORS is unavailable.
+          video.removeAttribute('crossorigin'); video.load(); return;
+        }
+        setFailed([3, 4].includes(video.error?.code)
         ? '当前浏览器无法解码或不支持此视频格式，请尝试导出为 H.264 编码的 MP4。'
-        : '视频读取失败，请检查网络后重新打开。')} />
+        : '视频读取失败，请检查网络后重新打开。'); }} />
     {failed && <span className="travel-gallery-status" role="status">{failed}</span>}
   </>;
 }

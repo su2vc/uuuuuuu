@@ -20,7 +20,7 @@ export function TravelDiary({ record, activeDayId, onSelectDay, onEdit, onViewPh
     {day ? <div className="travel-diary-day" key={day.id} id={`${prefix}-panel-${encodeURIComponent(day.id)}`} role="tabpanel" aria-labelledby={`${prefix}-tab-${encodeURIComponent(day.id)}`} tabIndex={0}>
       <div className="travel-diary-date"><time dateTime={day.date || undefined}>{formatDiaryDate(day.date)}</time><span>{day.entries.length} 段记忆{frames.length > 0 && ` · 照片/视频 ${frames.length}`}</span></div>
       {cover && <button className="travel-day-print" type="button" onClick={() => onViewPhotos(frames, 0)} aria-label={`翻看当天的照片和视频，共 ${frames.length} 个`}>
-        <FramedImage src={cover.displaySrc} alt={cover.caption || '当日影像'} decoding="async" />
+        <FramedImage photo={cover} src={cover.displaySrc} alt={cover.caption || '当日影像'} decoding="async" />
         {cover.poster && <span className="travel-clip-mark">▶ {clipTime(cover.duration)}</span>}
         <span className="travel-print-caption">{cover.time && <time>{cover.time}</time>}{cover.caption && <span>{cover.caption}</span>}<small>1 / {frames.length}</small></span>
       </button>}
@@ -33,7 +33,7 @@ export function TravelDiary({ record, activeDayId, onSelectDay, onEdit, onViewPh
           <button className="travel-diary-edit-entry" type="button" aria-label={`编辑${formatDiaryDate(day.date)}${entry.time || '这条'}记录`} disabled={disabled} onClick={() => onEdit(day.id, entry.id)}><PencilSimpleLine size={17} /></button>
           {entry.note && <div className="travel-diary-note">{entry.note.split('\n').map((line, lineIndex) => line ? <p key={lineIndex}>{line}</p> : <br key={lineIndex} />)}</div>}
           {!!thumbnails.length && <div className={`travel-diary-photos${thumbnails.length === 1 ? ' is-single' : ''}`}>{thumbnails.slice(0, 4).map((photo, photoIndex) => <button type="button" key={photo.id} aria-label={`查看${entry.time || '这一刻'}的影像${photoIndex + offset + 1}`} onClick={() => onViewPhotos(entry.photos, photoIndex + offset, `${formatDiaryDate(day.date)} ${entry.time}`)}>
-            <FramedImage src={photo.displaySrc} alt={photo.caption || '旅行照片'} loading="lazy" decoding="async" />
+            <FramedImage photo={photo} src={photo.displaySrc} alt={photo.caption || '旅行照片'} loading="lazy" decoding="async" />
             {photo.poster && <i className="travel-clip-mark">▶ {clipTime(photo.duration)}</i>}
             {photoIndex === 3 && thumbnails.length > 4 && <span>+{thumbnails.length - 4}</span>}
           </button>)}</div>}

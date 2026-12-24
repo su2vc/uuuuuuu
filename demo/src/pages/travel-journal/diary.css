@@ -163,3 +163,5 @@
 .travel-image-frame[data-state="loading"] .travel-image-indicator { border: 2px solid #728a7533; border-top-color: #527661; border-radius: 50%; animation: travel-image-turn .85s linear infinite; }
 @keyframes travel-image-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .travel-image-frame[data-state="loading"] .travel-image-indicator { animation: none; } }
+
+.travel-image-frame[data-state="waiting-frame"] { background: #eeeade; }

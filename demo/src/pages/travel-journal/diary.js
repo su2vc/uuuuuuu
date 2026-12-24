@@ -72,7 +72,7 @@ function cleanPhotos(photos, usedPhotoIds) {
         if (!photo.blob.size || photo.blob.size > VIDEO_LIMIT || !(photo.poster instanceof Blob || photo.poster instanceof RemoteMedia)
           || !IMAGE_TYPES.has(photo.poster.type) || !photo.poster.size || photo.poster.size > MAX_FILE_BYTES
           || (photo.duration !== null && (!Number.isFinite(photo.duration) || photo.duration <= 0))) throw new Error('视频或封面无效，请重新选择 100 MB 以内的 MP4 或 MOV。');
-        return { id: photo.id, caption: String(photo.caption || ''), blob: photo.blob, poster: photo.poster, duration: photo.duration };
+        return { id: photo.id, caption: String(photo.caption || ''), blob: photo.blob, poster: photo.poster, ...(photo.pendingPoster === true ? { pendingPoster: true } : {}), duration: photo.duration };
       }
       if (!IMAGE_TYPES.has(photo.blob.type) || photo.blob.size > MAX_FILE_BYTES) throw new Error('照片格式或大小不受支持。');
       return { id: photo.id, caption: String(photo.caption || ''), blob: photo.blob };
