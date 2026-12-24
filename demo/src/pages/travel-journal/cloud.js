@@ -2,9 +2,15 @@ import { basicAuth, httpsUrl, postFunction, privateRequest, retryTransfer } from
 import { formatBytes } from './usage.js';
 import { cleanRecord } from './records.js';
 import { RemoteMedia } from './remoteMedia.js';
+import { createImageCache } from './imageCache.js';
 import { attachments, digest, MANIFEST_LIMIT, pack, unpack } from './archive.js';
 
 export const journalUser = 'travel-owner';
+
+// A slow request must eventually release its slot and allow a retry.
+function deadline(signal, ms) {
+  return AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+}
 
 export function createJournalClient(endpoint, password, send = fetch) {
   const api = httpsUrl(endpoint);
@@ -12,7 +18,8 @@ export function createJournalClient(endpoint, password, send = fetch) {
   const signedUrl = value => httpsUrl(value, { signed: true });
 
   async function call(body, signal) {
-    const response = await postFunction(api, body, { authorization, signal, send });
+    const timeout = body.action === 'commit' ? 65000 : 15000;
+    const response = await postFunction(api, body, { authorization, signal: deadline(signal, timeout), send });
     if (response.status === 409) throw new ConflictError();
     if (!response.ok) {
       const denied = response.status === 401 || response.status === 403;
@@ -44,13 +51,26 @@ export function createJournalClient(endpoint, password, send = fetch) {
       ? '照片或视频没传上去，再保存一次试试。'
       : '上传中断了，再保存一次试试。'), { status: response.status });
   }
-  function download(kind, hash, signal) {
-    return retryTransfer(() => getFile(kind, hash, signal), signal);
+  function download(kind, hash, signal, timeout = 120000) {
+    let refreshed = false;
+    return retryTransfer(async () => {
+      try {
+        return await getFile(kind, hash, signal, timeout);
+      } catch (error) {
+        if (error.expiredMediaLink && !refreshed) {
+          refreshed = true;
+          return getFile(kind, hash, signal, timeout);
+        }
+        throw error;
+      }
+    }, signal);
   }
-  async function getFile(kind, hash, signal) {
+  async function getFile(kind, hash, signal, timeout) {
     const { signed } = await call({ action: 'download', kind, hash }, signal);
-    const response = await send(signedUrl(signed), { ...privateRequest, signal });
-    if (!response.ok) throw Object.assign(new Error('没能下载手帐，再试试吧。'), { status: response.status });
+    const response = await send(signedUrl(signed), { ...privateRequest, signal: deadline(signal, timeout) });
+    if (!response.ok) throw Object.assign(new Error('没能下载手帐，再试试吧。'), {
+      status: response.status, expiredMediaLink: response.status === 403,
+    });
     return response.blob();
   }
 
@@ -59,6 +79,12 @@ export function createJournalClient(endpoint, password, send = fetch) {
   let revision, records, saving = false;
   const sign = hash => retryTransfer(async () =>
     signedUrl((await call({ action: 'download', hash, kind: 'media' }, signal)).signed), signal);
+  const readImage = createImageCache(async hash => {
+    const blob = await download('media', hash, signal, 25000);
+    const info = media.get(hash);
+    if (info && blob.size !== info.size) throw new Error('照片没有完整加载');
+    return blob;
+  }, signal);
 
   // Reuse unexpired signatures across edits. Only keep files in the latest snapshot.
   let media = new Map();
@@ -70,7 +96,7 @@ export function createJournalClient(endpoint, password, send = fetch) {
       const info = item[field];
       const existing = pool.get(info.hash) || media.get(info.hash);
       if (existing && (existing.size !== info.size || existing.type !== info.type)) throw new Error('照片或视频无法读取，请重试。');
-      pool.set(info.hash, existing || new RemoteMedia(info, sign));
+      pool.set(info.hash, existing || new RemoteMedia(info, sign, readImage));
       item[field] = pool.get(info.hash);
     }
     return { rows: data.records.map(cleanRecord), media: pool };
@@ -85,15 +111,17 @@ export function createJournalClient(endpoint, password, send = fetch) {
   }
 
   async function list() {
-    const head = await retryTransfer(() => call({ action: 'current' }, signal), signal);
+    const opening = deadline(signal, 30000);
+    const head = await retryTransfer(() => call({ action: 'current' }, opening), opening);
     if (!Number.isSafeInteger(head.revision) || head.revision < 0 ||
         (head.revision === 0 ? head.hash !== null : !/^[a-f0-9]{64}$/.test(head.hash))) throw new Error('手帐暂时无法读取，请重试。');
     let snapshot = { rows: [], media: new Map() };
     if (head.hash) {
-      const manifest = await download('snapshot', head.hash, signal);
+      const manifest = await download('snapshot', head.hash, opening, 20000);
       if (manifest.size > MANIFEST_LIMIT || await digest(manifest) !== head.hash) throw new Error('日记没能完整读取，请重新打开手帐。');
       snapshot = await decode(manifest);
     }
+    opening.throwIfAborted();
     return accept(snapshot, head);
   }
 

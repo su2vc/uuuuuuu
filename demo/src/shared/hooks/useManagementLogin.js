@@ -34,6 +34,9 @@ export function useManagementLogin(cache, open) {
       cache.read().then(async saved => {
         if (controller.signal.aborted) return;
         if (saved) await login(saved.password, controller, saved.id);
+      }).catch(reason => {
+        if (!controller.signal.aborted) setError(reason);
+      }).finally(() => {
         if (!controller.signal.aborted) setRestoring(false);
       });
     }

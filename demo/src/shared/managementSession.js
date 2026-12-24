@@ -8,17 +8,25 @@ const timers = new Map();
 function transact(action) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('uu.management.v1', 1);
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      reject(new Error('登录缓存读取超时'));
+    }, 4000);
+    const done = value => { clearTimeout(timer); resolve(value); };
+    const fail = error => { expired = true; clearTimeout(timer); reject(error); };
     request.onupgradeneeded = () => request.result.createObjectStore('logins');
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('登录缓存不可用'));
+    request.onerror = () => fail(request.error);
+    request.onblocked = () => fail(new Error('登录缓存不可用'));
     request.onsuccess = () => {
       const db = request.result;
+      if (expired) { db.close(); return; }
       try {
         const tx = db.transaction('logins', 'readwrite');
         const result = action(tx.objectStore('logins'));
-        tx.oncomplete = () => resolve(result?.result);
-        tx.onabort = () => reject(tx.error);
-      } catch (error) { reject(error); }
+        tx.oncomplete = () => done(result?.result);
+        tx.onabort = () => fail(tx.error);
+      } catch (error) { fail(error); }
       finally { db.close(); }
     };
   });

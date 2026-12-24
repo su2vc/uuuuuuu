@@ -14,7 +14,7 @@ export function JournalGate({ submit, busy, error }) {
         <input type="hidden" name="username" autoComplete="username" value={journalUser} />
         <label><input aria-label="暗号" name="password" type="password" required maxLength={128} autoComplete="current-password" disabled={busy} autoFocus /></label>
         <button className="travel-primary" disabled={busy}>{busy ? '打开中…' : '打开手帐'}</button>
-        {error && <p role="alert" className="travel-form-error">{error instanceof TypeError ? '没连上，再试一次吧。' : error.message}</p>}
+        {error && <p role="alert" className="travel-form-error">{error instanceof TypeError || error.name === 'TimeoutError' ? '加载有点慢，再试一次吧。' : error.message}</p>}
       </div>
     </form>
   </div>;

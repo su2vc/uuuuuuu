@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { run, authorize, storageOptions } from '../fc/travel-journal/index.mjs';
 import { createJournalClient } from '../src/pages/travel-journal/cloud.js';
+import { createImageCache } from '../src/pages/travel-journal/imageCache.js';
 import { exampleRecords } from './travel-fixtures.mjs';
 import { cleanRecord } from '../src/pages/travel-journal/records.js';
 import { clipTime, preparePhoto } from '../src/pages/travel-journal/photos.js';
@@ -172,6 +173,10 @@ function simulatedService() {
       state.failRead = false;
       throw new TypeError('下载响应丢失');
     }
+    if (options.method !== 'PUT' && key.includes('/media/') && state.expiredLink) {
+      state.expiredLink = false;
+      return new Response('', { status: 403 });
+    }
     if (options.method !== 'PUT' && key.includes('/media/')) state.mediaReads++;
     return new Response(storage.get(key));
   });
@@ -313,6 +318,46 @@ test('usage counts each digest once including posters, text edits reuse signed U
   assert.notEqual(other[0].photos[0].blob, media);
   client.close();
   assert.equal(client.usage().bytes, 0);
+});
+
+test('private images retry expired links and reuse bytes across map and diary', async () => {
+  const service = simulatedService();
+  const client = service.connect();
+  await client.list();
+  const [row] = await client.write([trip()]);
+  service.actions.length = 0;
+  service.expiredLink = true;
+  const photo = row.photos[1].blob;
+  const [left, right] = await Promise.all([photo.image(), photo.image()]);
+  assert.equal(await left.text(), 'still');
+  assert.equal(await right.text(), 'still');
+  assert.equal(service.mediaReads, 1);
+  assert.deepEqual(service.actions, ['download', 'download']);
+  await photo.image();
+  assert.equal(service.mediaReads, 1);
+  client.close();
+  await assert.rejects(photo.image(), { name: 'AbortError' });
+});
+
+test('image queue bounds parallel transfers and evicts older bytes', async () => {
+  const controller = new AbortController();
+  let active = 0, maxActive = 0, calls = 0;
+  const image = createImageCache(async hash => {
+    calls++;
+    active++;
+    maxActive = Math.max(active, maxActive);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    return new Blob([hash]);
+  }, controller.signal, { concurrency: 2, maxBytes: 4 });
+  await Promise.all(['aa', 'bb', 'cc', 'cc'].map(image));
+  assert.equal(maxActive, 2);
+  assert.equal(calls, 3);
+  await image('cc');
+  assert.equal(calls, 3);
+  await image('aa');
+  assert.equal(calls, 4);
+  controller.abort();
 });
 
 test('上传或读取短暂断网后重新核对摘要，丢失成功响应时不重复上传', async () => {

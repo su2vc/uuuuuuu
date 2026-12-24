@@ -39,12 +39,18 @@ function ClipPlayer({ photo }) {
   useEffect(() => {
     const video = player.current;
     let active = true;
+    let posterUrl;
     const url = photo.blob instanceof Blob ? URL.createObjectURL(photo.blob) : null;
     if (url) video.src = url;
     else photo.blob.url().then(src => { if (active) video.src = src; })
       .catch(() => { if (active) video.setAttribute('aria-label', '视频加载失败'); });
     if (photo.displaySrc instanceof RemoteMedia) {
-      photo.displaySrc.url().then(src => { if (active) video.poster = src; }).catch(() => {});
+      photo.displaySrc.image().then(blob => {
+        if (active) {
+          posterUrl = URL.createObjectURL(blob);
+          video.poster = posterUrl;
+        }
+      }).catch(() => {});
     }
     const pause = () => { if (document.hidden) video.pause(); };
     document.addEventListener('visibilitychange', pause);
@@ -55,6 +61,10 @@ function ClipPlayer({ photo }) {
       video.load();
       active = false;
       if (url) URL.revokeObjectURL(url);
+      if (posterUrl) {
+        video.removeAttribute('poster');
+        URL.revokeObjectURL(posterUrl);
+      }
     };
   }, [photo.blob, photo.displaySrc]);
   return <video ref={player} controls playsInline preload="metadata" poster={typeof photo.displaySrc === 'string' ? photo.displaySrc : undefined} aria-label={photo.caption || '旅行视频'} />;

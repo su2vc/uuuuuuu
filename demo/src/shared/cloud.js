@@ -31,7 +31,7 @@ export async function retryTransfer(operation, signal) {
     signal?.throwIfAborted();
     try { return await operation(); }
     catch (error) {
-      const transient = error instanceof TypeError || [408, 429, 500, 502, 503, 504].includes(error.status);
+      const transient = error instanceof TypeError || error.name === 'TimeoutError' || [408, 429, 500, 502, 503, 504].includes(error.status);
       if (!transient || attempt >= 2 || signal?.aborted) throw error;
       await new Promise(resolve => setTimeout(resolve, 300 * 2 ** attempt));
     }
