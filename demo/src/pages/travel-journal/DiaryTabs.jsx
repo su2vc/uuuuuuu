@@ -8,14 +8,12 @@ export function DiaryTabs({ days, activeId, onSelect, prefix, onAdd, disabled = 
   useEffect(() => {
     const list = strip.current;
     const wheel = event => {
-      // Leave pinch zoom, Shift+wheel and horizontal trackpad gestures native.
-      if (!event.cancelable || event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientWidth : 1;
-      const max = list.scrollWidth - list.clientWidth;
-      const next = Math.max(0, Math.min(max, list.scrollLeft + event.deltaY * unit));
-      if (Math.abs(next - list.scrollLeft) < 0.5) return;
+      if (!event.cancelable || event.ctrlKey || event.metaKey) return;
+      // Keep wheel scrolling inside the date strip, even at either end or when all dates fit.
       event.preventDefault();
-      list.scrollLeft = next;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientWidth : 1;
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      list.scrollLeft += delta * unit;
     };
     list.addEventListener('wheel', wheel, { passive: false });
     return () => list.removeEventListener('wheel', wheel);
