@@ -18,11 +18,12 @@ test('playback publishes the presented frame to mounted cards without opening an
   t.after(() => { delete globalThis.document; delete globalThis.IntersectionObserver; });
   const key = 'draft:playback:6';
   const stop = watchPoster({}, key, { url() { requests++; } }, url => { displayed = url; });
-  const video = Object.assign(new EventTarget(), { videoWidth: 640, videoHeight: 480, readyState: 3,
+  const video = Object.assign(new EventTarget(), { duration: 9, videoWidth: 640, videoHeight: 480, readyState: 3,
     requestVideoFrameCallback(cb) { callback = cb; return 1; }, cancelVideoFrameCallback() {} });
   const release = captureOnPlayback(video, key);
   video.dispatchEvent(new Event('playing'));
   assert.equal(displayed, undefined);
-  callback(); assert.equal(displayed, 'data:image/jpeg;base64,abc'); assert.equal(cachedPoster(key), displayed);
+  callback(0, { mediaTime: 0 }); assert.equal(displayed, undefined);
+  callback(0, { mediaTime: 4.5 }); assert.equal(displayed, 'data:image/jpeg;base64,abc'); assert.equal(cachedPoster(key), displayed);
   assert.equal(requests, 0); release(); stop();
 });

@@ -404,9 +404,9 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
     set src(value) {
       this.readyState = 1;
       this.onloadedmetadata?.();
-      setImmediate(() => { this.readyState = 2; this.onloadeddata(); });
+      this.onloadeddata?.();
     },
-    set currentTime(value) { assert.fail('poster capture must not seek away from the opening frame'); } };
+    set currentTime(value) { assert.equal(value, this.duration / 2); setImmediate(() => { this.readyState = 2; this.onseeked(); }); } };
   let draws = 0;
   const canvas = { getContext: () => ({ drawImage(frame) { assert.equal(frame.readyState, 2); draws++; } }), toBlob: cb => cb(picture()) };
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');

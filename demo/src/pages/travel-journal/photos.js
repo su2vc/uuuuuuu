@@ -1,3 +1,4 @@
+import { loadMidpoint } from './midpoint.js';
 import { VIDEO_TYPES, IMAGE_TYPES, MAX_FILE_BYTES, VIDEO_LIMIT } from './diary.js';
 
 export async function preparePhoto(file, signal) {
@@ -20,11 +21,15 @@ export async function preparePhoto(file, signal) {
 }
 
 // Decode one at a time on mobile; a bad clip must not discard its neighbours.
-export async function prepareSelection(files, signal) {
+export async function prepareSelection(files, signal, onPrepared) {
   const photos = [], failures = [];
   for (const file of files) {
     signal.throwIfAborted();
-    try { photos.push(await preparePhoto(file, signal)); }
+    try {
+      const photo = await preparePhoto(file, signal);
+      photos.push(photo);
+      onPrepared?.(photo);
+    }
     catch (error) {
       signal.throwIfAborted();
       failures.push(`${file.name}：${error.message || '无法读取文件'}`);
@@ -60,19 +65,9 @@ async function prepareClip(file, type, signal) {
   const source = URL.createObjectURL(blob);
   const stop = AbortSignal.timeout(3500);
   const cancel = signal ? AbortSignal.any([signal, stop]) : stop;
-  let fail;
   try {
     video.preload = 'auto';
-    // Keep playback paused at the beginning. loadeddata (unlike metadata or
-    // seeked) means the current frame is available to drawImage.
-    await new Promise((resolve, reject) => {
-      cancel.throwIfAborted();
-      fail = () => reject(new Error('无法读取视频画面，请尝试 H.264 编码的 MP4。'));
-      video.onerror = fail;
-      cancel.addEventListener('abort', fail, { once: true });
-      video.onloadeddata = () => { if (video.readyState >= 2) resolve(); };
-      video.src = source;
-    });
+    await loadMidpoint(video, source, cancel);
     if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth) throw new Error('视频时长或画面无效。');
     const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement('canvas');
@@ -89,8 +84,6 @@ async function prepareClip(file, type, signal) {
     return { id: crypto.randomUUID(), blob, poster: genericClipPoster(), pendingPoster: true,
       duration: Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null, caption: '' };
   } finally {
-    cancel.removeEventListener('abort', fail);
-    video.onloadeddata = video.onerror = null;
     video.removeAttribute('src');
     video.load();
     URL.revokeObjectURL(source);

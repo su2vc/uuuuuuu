@@ -93,13 +93,19 @@ export function createJournalClient(endpoint, password, send = fetch) {
   let media = new Map();
   const uploaded = new Set();
   const digests = new WeakMap();
+  let saveProgress, activeProgress = '';
   let uploadTail = Promise.resolve();
   let batchAvailable = true;
+  let hashTail = Promise.resolve();
   function hashFile(file) {
-    if (!digests.has(file)) digests.set(file, digest(file).catch(error => {
-      digests.delete(file);
-      throw error;
-    }));
+    if (!digests.has(file)) {
+      const task = hashTail.then(() => digest(file));
+      hashTail = task.catch(() => {});
+      digests.set(file, task.catch(error => {
+        digests.delete(file);
+        throw error;
+      }));
+    }
     return digests.get(file);
   }
 
@@ -145,7 +151,15 @@ export function createJournalClient(endpoint, password, send = fetch) {
   }
 
   function queueMedia(files, report = () => {}) {
-    const task = uploadTail.then(() => uploadMedia(files, report));
+    const task = uploadTail.then(async () => {
+      try {
+        await uploadMedia(files, message => {
+          activeProgress = message;
+          report(message);
+          if (saveProgress && saveProgress !== report) saveProgress(message);
+        });
+      } finally { activeProgress = ''; }
+    });
     uploadTail = task.catch(() => {});
     return task;
   }
@@ -223,17 +237,18 @@ export function createJournalClient(endpoint, password, send = fetch) {
       if (!changes.length || changes.length !== ids.size || rows.some(row => row.isExample)) throw new Error('请选择要保存的旅程。');
       report('正在整理手帐…');
       const { manifest, files } = await pack(rows, signal, hashFile);
-      const next = await decode(manifest);
+
       if (files.size) {
-        report('正在确认附件…');
+        saveProgress = report;
+        report(activeProgress || '正在核对已上传的附件…');
         await queueMedia(files, report);
       }
       report('正在保存日记…');
-      const hash = await digest(manifest);
+      const [hash, next] = await Promise.all([digest(manifest), decode(manifest)]);
       await upload('snapshot', hash, manifest, signal);
       report('正在确认保存…');
       return accept(next, await commit(hash));
-    } finally { saving = false; }
+    } finally { saveProgress = undefined; saving = false; }
   }
 
   return {

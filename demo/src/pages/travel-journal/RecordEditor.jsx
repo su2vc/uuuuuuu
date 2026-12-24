@@ -87,19 +87,23 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
     processingTask.current = new AbortController();
     setProcessing(true);
     try {
-      const { photos, failures } = await prepareSelection(files, processingTask.current.signal);
-      if (!mounted.current) return;
-      if (failures.length) setLocalError(`已添加 ${photos.length} 个，未添加：${failures.join('；')}`);
-      if (!photos.length) return;
-      updateEntry(target.dayId, target.entryId, { photos: [...entry.photos, ...photos] });
-      if (cloud) {
+      const stage = photos => {
+        if (!cloud || !photos.length) return;
         setUploading(count => count + 1);
         void cloud.stageMedia(photos).catch(() => {
           // The draft keeps the local files. Saving retries only unfinished uploads.
         }).finally(() => {
           if (mounted.current) setUploading(count => count - 1);
         });
-      }
+      };
+      const { photos, failures } = await prepareSelection(files, processingTask.current.signal, photo => {
+        if (photo.poster && mounted.current) stage([photo]);
+      });
+      if (!mounted.current) return;
+      if (failures.length) setLocalError(`已添加 ${photos.length} 个，未添加：${failures.join('；')}`);
+      if (!photos.length) return;
+      updateEntry(target.dayId, target.entryId, { photos: [...entry.photos, ...photos] });
+      stage(photos.filter(photo => !photo.poster));
     } catch (reason) { if (mounted.current) setLocalError(reason.message || '照片或视频没能添加，再试试吧。'); }
     finally { if (mounted.current) setProcessing(false); }
   };
