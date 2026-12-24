@@ -1,5 +1,4 @@
 import { ArrowRight, MapPin, PencilSimpleLine } from '@phosphor-icons/react';
-import { regionLevelLabel } from './regions.js';
 import illustration from './journal-cover.webp';
 
 export function JournalCover({ candidate, picking, disabled, onStart }) {
@@ -12,7 +11,7 @@ export function JournalCover({ candidate, picking, disabled, onStart }) {
       </div>
       {(candidate || selecting) && <>
         <h1>{candidate ? candidate.place : '旅程从哪里开始？'}</h1>
-        <p>{candidate ? candidate.country + ' · ' + regionLevelLabel(candidate.region)
+        <p>{candidate ? candidate.country
           : '搜索地名，或者在地图上选一选。'}</p>
       </>}
       {!selecting && <button className="travel-cover-action" disabled={disabled} onClick={onStart}>

@@ -317,7 +317,7 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
     {loading || error ? <WorldOutline /> : !adding && <WorldArt mapRef={map} pins={pins} records={records} />}
     {loading && <div className="travel-map-status" role="status"><Compass size={20} /> 地图加载中…</div>}
     {error && <div className="travel-map-status is-error" role="alert"><span>{error}</span><button onClick={() => setAttempt(value => value + 1)}><ArrowClockwise size={16} /> 重试</button></div>}
-    {adding && <div className="travel-pick-hint" role="status">{hoveredCity || '先选国家，再点想记录的地方'}<button onClick={onCancelPick} aria-label="取消选地点"><X size={17} /></button></div>}
+    {adding && <div className="travel-pick-hint" role="status">{hoveredCity || '搜城市名，或在地图上选地点'}<button onClick={onCancelPick} aria-label="取消选地点"><X size={17} /></button></div>}
     {!adding && hoveredCity && <div className="travel-hover-region" aria-live="polite">{hoveredCity}</div>}
     <div className="travel-map-bottom">
       <div className="travel-map-tools">

@@ -130,6 +130,11 @@
 .travel-region-path { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .travel-region-path > svg { flex: none; color: #788654; }
 .travel-region-path > span { color: #b5a38b; }
+.travel-region-browser summary { cursor: pointer; padding: 4px 2px; font-weight: 600; }
+.travel-region-options { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; }
+.travel-region-browser:not([open]) + .travel-candidate { top: 136px; }
+.travel-search-group .travel-nearby-scope { display: block; margin-top: 6px; padding: 6px 12px; border-radius: 16px; background: #fff9eb; color: #745b43; font-size: 12px; }
+.travel-nearby-scope ~ :is(.travel-search-results,.travel-search-message) { top: calc(100% + 6px); }
 .travel-region-browser select { max-width: 170px; padding: 5px 18px 5px 2px; color: #745b43; border: 0; background-color: transparent; font: inherit; cursor: pointer; text-overflow: ellipsis; }
 .travel-region-browser select:focus-visible { outline: 2px solid #a45f48; outline-offset: 2px; }
 .travel-region-browser button { padding: 4px 0; font: inherit; white-space: nowrap; }

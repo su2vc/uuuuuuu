@@ -32,8 +32,6 @@ export function normalizeSearchResults(data) {
       id: String(item.place_id), place: placeName(item.name || item.display_name?.split(',')[0]),
       label: item.display_name || item.name, country: placeName(item.address?.country),
       longitude, latitude, zoom, type,
-      // Overseas city points need not have an equivalent polygon in our administrative atlas.
-      cityPoint: cityTypes.has(type) && item.address?.country_code?.toLowerCase() !== 'cn',
     });
   }
   return results;
@@ -75,6 +73,10 @@ function requestJSON(path, parameters, { signal, fetcher = fetch } = {}) {
 export async function searchPlaces(query, options = {}) {
   const text = query.trim();
   if (text.length < 2) throw new Error('输入至少两个字试试吧。');
-  const data = await requestJSON('search', { q: text, layer: 'address', limit: '10' }, options);
-  return normalizeSearchResults(data).slice(0, 5);
+  const bounds = options.bounds;
+  const data = await requestJSON('search', { q: text, layer: 'address', limit: '10',
+    ...(bounds ? { viewbox: bounds.flat().join(','), bounded: '1' } : {}),
+  }, options);
+  const rows = normalizeSearchResults(data);
+  return (bounds ? rows.filter(row => cityTypes.has(row.type)) : rows).slice(0, 5);
 }

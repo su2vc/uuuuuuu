@@ -5,7 +5,6 @@ import { useModalDialog } from '../../shared/hooks/useModalDialog.js';
 import { createDiaryDay, createDiaryEntry, formatDiaryDate, nextDiaryDate, PHOTO_LIMIT, sortDiaryDays } from './diary.js';
 import { DiaryTabs } from './DiaryTabs.jsx';
 import { clipTime, preparePhoto } from './photos.js';
-import { regionLevelLabel } from './regions.js';
 import { usePhotoURLs } from './usePhotoURLs.js';
 
 export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, onSave, onClose, onPickPosition, busy, error, cloud, progress, conflict }) {
@@ -110,7 +109,7 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
     <form onSubmit={event => { event.preventDefault(); if (!locked && !conflict) onSave(day?.id || ''); }}>
       <header className="travel-dialog-header"><h2>{draft.updatedAt ? '编辑日记' : '记录旅行'}</h2><button type="button" className="travel-icon-button" onClick={onClose} disabled={locked} aria-label="关闭编辑"><X size={22} /></button></header>
       <div className="travel-editor-body">
-        <div className="travel-location-confirmed"><MapPin size={20} weight="duotone" /><span>{draft.place}<small>{draft.country} · {regionLevelLabel(draft.region)}</small></span><button type="button" onClick={() => onPickPosition(day?.id || '')} disabled={locked}>换个地点</button></div>
+        <div className="travel-location-confirmed"><MapPin size={20} weight="duotone" /><span>{draft.place}<small>{draft.country}</small></span><button type="button" onClick={() => onPickPosition(day?.id || '')} disabled={locked}>换个地点</button></div>
         <label>旅行的名字<input ref={focus} required maxLength={120} value={draft.title} disabled={locked} onChange={event => onChange(previous => ({ ...previous, title: event.target.value }))} placeholder="例如：在曼谷，慢慢过几天" /></label>
         <DiaryTabs prefix={prefix} days={days} activeId={day?.id} onSelect={selectDay} onAdd={addDay} disabled={locked} />
         {day ? <section className="travel-editor-day" id={`${prefix}-panel-${encodeURIComponent(day.id)}`} role="tabpanel" aria-labelledby={`${prefix}-tab-${encodeURIComponent(day.id)}`}>
