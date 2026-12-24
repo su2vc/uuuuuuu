@@ -6,7 +6,8 @@ const logKey = 'travel-journal/v1/revisions.log';
 const media = 'travel-journal/v1/media/';
 const snapshots = 'travel-journal/v1/snapshots/';
 const hashPattern = /^[0-9a-f]{64}$/;
-const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'video/mp4']);
+const videoTypes = new Set(['video/mp4', 'video/quicktime']);
+const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', ...videoTypes]);
 
 class RequestError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -49,7 +50,7 @@ async function manifestFiles(oss, hash) {
         check(Array.isArray(entry?.photos) && entry.photos.length <= 12);
         for (const item of entry.photos) {
           if (item.src && /^assets\/travel\/[a-z0-9-]+\.webp$/.test(item.src)) continue;
-          check(item.blob && (item.blob.type !== 'video/mp4' || item.poster));
+          check(item.blob && (!videoTypes.has(item.blob.type) || (item.poster && !videoTypes.has(item.poster.type))));
           for (const file of [item.blob, item.poster].filter(Boolean)) {
             check(hashPattern.test(file.hash) && allowedTypes.has(file.type) && Number.isSafeInteger(file.size) && file.size > 0);
             check(!files.has(file.hash) || files.get(file.hash) === file.size);
@@ -96,7 +97,7 @@ function uploadKey({ hash, size, type, kind }) {
   check(typeof hash === 'string' && hashPattern.test(hash) && ['media', 'snapshot'].includes(kind));
   const snapshot = kind === 'snapshot';
   check(snapshot ? type === 'application/json' : allowedTypes.has(type));
-  const limit = snapshot ? 32 : type === 'video/mp4' ? 100 : 25;
+  const limit = snapshot ? 32 : videoTypes.has(type) ? 100 : 25;
   check(Number.isSafeInteger(size) && size > 0 && size <= limit * 1024 ** 2);
   return snapshot ? snapshots + hash + '.json' : media + hash;
 }

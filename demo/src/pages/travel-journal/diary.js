@@ -3,7 +3,8 @@ import { RemoteMedia } from './remoteMedia.js';
 // images and clips in the order chosen, with a still frame for each clip.
 export const PHOTO_LIMIT = 12;
 export const VIDEO_LIMIT = 100 * 1024 * 1024;
-export const isClip = item => item.blob?.type === 'video/mp4';
+export const VIDEO_TYPES = new Set(['video/mp4', 'video/quicktime']);
+export const isClip = item => VIDEO_TYPES.has(item.blob?.type);
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
 
@@ -70,7 +71,7 @@ function cleanPhotos(photos, usedPhotoIds) {
       if (isClip(photo)) {
         if (!photo.blob.size || photo.blob.size > VIDEO_LIMIT || !(photo.poster instanceof Blob || photo.poster instanceof RemoteMedia)
           || !IMAGE_TYPES.has(photo.poster.type) || !photo.poster.size || photo.poster.size > MAX_FILE_BYTES
-          || !Number.isFinite(photo.duration) || photo.duration <= 0) throw new Error('视频或封面无效，请重新选择 100 MB 以内的 MP4。');
+          || !Number.isFinite(photo.duration) || photo.duration <= 0) throw new Error('视频或封面无效，请重新选择 100 MB 以内的 MP4 或 MOV。');
         return { id: photo.id, caption: String(photo.caption || ''), blob: photo.blob, poster: photo.poster, duration: photo.duration };
       }
       if (!IMAGE_TYPES.has(photo.blob.type) || photo.blob.size > MAX_FILE_BYTES) throw new Error('照片格式或大小不受支持。');

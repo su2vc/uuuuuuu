@@ -44,7 +44,7 @@ function ClipPlayer({ photo }) {
     const url = photo.blob instanceof Blob ? URL.createObjectURL(photo.blob) : null;
     if (url) video.src = url;
     else photo.blob.url().then(src => { if (active) video.src = src; })
-      .catch(() => { if (active) setFailed(true); });
+      .catch(() => { if (active) setFailed('无法获取视频，请检查网络后重新打开。'); });
     if (photo.displaySrc instanceof RemoteMedia) {
       photo.displaySrc.image().then(blob => {
         if (active) {
@@ -69,10 +69,12 @@ function ClipPlayer({ photo }) {
     };
   }, [photo.blob, photo.displaySrc]);
   return <>
-    <video ref={player} controls playsInline preload="metadata" hidden={failed}
+    <video ref={player} controls playsInline preload="metadata" hidden={Boolean(failed)}
       poster={typeof photo.displaySrc === 'string' ? photo.displaySrc : undefined}
-      aria-label={photo.caption || '旅行视频'} onError={() => setFailed(true)} />
-    {failed && <span className="travel-gallery-status" role="status">视频暂时打不开</span>}
+      aria-label={photo.caption || '旅行视频'} onError={event => setFailed([3, 4].includes(event.currentTarget.error?.code)
+        ? '当前浏览器无法解码或不支持此视频格式，请尝试导出为 H.264 编码的 MP4。'
+        : '视频读取失败，请检查网络后重新打开。')} />
+    {failed && <span className="travel-gallery-status" role="status">{failed}</span>}
   </>;
 }
 

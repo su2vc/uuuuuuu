@@ -1,8 +1,9 @@
-import { IMAGE_TYPES, MAX_FILE_BYTES, VIDEO_LIMIT } from './diary.js';
+import { VIDEO_TYPES, IMAGE_TYPES, MAX_FILE_BYTES, VIDEO_LIMIT } from './diary.js';
 
 export async function preparePhoto(file, signal) {
-  if (file.type === 'video/mp4') return prepareClip(file, signal);
-  if (!IMAGE_TYPES.has(file.type)) throw new Error('请选择 JPG、PNG、WebP 或 AVIF 照片，或 MP4 视频。');
+  const type = file.type || (/\.mov$/i.test(file.name || '') ? 'video/quicktime' : '');
+  if (VIDEO_TYPES.has(type)) return prepareClip(file, type, signal);
+  if (!IMAGE_TYPES.has(file.type)) throw new Error('请选择 JPG、PNG、WebP 或 AVIF 照片，或 MP4、MOV 视频。');
   if (file.size > MAX_FILE_BYTES) throw new Error('单张照片请小于 25 MB。');
   const bitmap = await createImageBitmap(file);
   try {
@@ -23,14 +24,19 @@ export function clipTime(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-async function prepareClip(file, signal) {
-  if (!file.size || file.size > VIDEO_LIMIT) throw new Error('每段 MP4 视频最大 100 MB。');
-  if (await file.slice(4, 8).text() !== 'ftyp') throw new Error('无法识别 MP4 视频。');
+async function prepareClip(file, type, signal) {
+  if (!file.size || file.size > VIDEO_LIMIT) throw new Error('每段视频最大 100 MB。');
+  const atom = await file.slice(4, 8).text();
+  // Older QuickTime containers can start with a movie or media-data atom.
+  if (atom !== 'ftyp' && !(type === 'video/quicktime' && ['moov', 'mdat', 'wide'].includes(atom))) {
+    throw new Error('无法识别 MP4 或 MOV 视频。');
+  }
   signal?.throwIfAborted();
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
-  const source = URL.createObjectURL(file);
+  const blob = file.type === type ? file : file.slice(0, file.size, type);
+  const source = URL.createObjectURL(blob);
   const stop = AbortSignal.timeout(20000);
   const cancel = signal ? AbortSignal.any([signal, stop]) : stop;
   let fail;
@@ -53,7 +59,7 @@ async function prepareClip(file, signal) {
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     const poster = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
     if (!poster) throw new Error('视频封面生成失败，请重试。');
-    return { id: crypto.randomUUID(), blob: file.slice(0, file.size, 'video/mp4'), poster, duration: video.duration, caption: '' };
+    return { id: crypto.randomUUID(), blob, poster, duration: video.duration, caption: '' };
   } finally {
     cancel.removeEventListener('abort', fail);
     video.onseeked = video.onloadedmetadata = video.onerror = null;

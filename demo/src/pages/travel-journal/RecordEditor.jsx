@@ -133,7 +133,7 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
           })}</div>
           <button type="button" className="travel-diary-add-moment" disabled={locked} onClick={addEntry}><Plus size={18} /> 记下一刻</button>
         </section> : <button type="button" className="travel-diary-first-day" disabled={locked} onClick={addDay}><Plus size={22} /> 添加第一天的日记</button>}
-        <input type="file" ref={fileInput} multiple accept="image/jpeg,image/png,image/webp,image/avif,video/mp4" onChange={addPhotos} hidden />
+        <input type="file" ref={fileInput} multiple accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/quicktime,.mov" onChange={addPhotos} hidden />
         {removed && <div className="travel-diary-undo" role="status"><span>已移除{removed.kind === 'day' ? '这一天' : '这条记录'}</span><button type="button" disabled={locked} onClick={undo}><ArrowCounterClockwise size={16} /> 撤销</button></div>}
         {localError && <p className="travel-form-error" role="alert">{localError}</p>}
       </div>

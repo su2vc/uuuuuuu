@@ -162,6 +162,7 @@ function simulatedService() {
       if (state.fail && writes.length === 1) return new Response('', { status: 500 });
       assert.equal(options.headers['x-oss-forbid-overwrite'], 'true');
       assert.equal(storage.has(key), false);
+      assert.equal(options.headers['Content-Type'], options.body.type);
       storage.set(key, options.body);
       writes.push(key);
       if (state.losePutResponse) {
@@ -393,4 +394,54 @@ test('上传或读取短暂断网后重新核对摘要，丢失成功响应时�
   service.failRead = true;
   assert.equal((await service.connect().list())[0].title, trip().title);
   assert.equal(service.actions.filter(a => a === 'download').length, 2);
+});
+
+
+test('iPhone MOV preserves MIME and bytes from picker to archive and cloud restore', async t => {
+  const type = 'video/quicktime';
+  const bytes = '0000ftypqt  test';
+  const video = { duration: 1, videoWidth: 8, videoHeight: 8, removeAttribute() {}, load() {},
+    set src(value) { this.onloadedmetadata(); }, set currentTime(value) { this.onseeked(); } };
+  const canvas = { getContext: () => ({ drawImage() {} }), toBlob: cb => cb(picture()) };
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: tag => tag === 'video' ? video : canvas } });
+  t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'document', descriptor); else delete globalThis.document; });
+  for (const mime of [type, '']) {
+    const item = await preparePhoto(new File([bytes], 'IMG_0123.MOV', { type: mime }));
+    assert.equal(item.blob.type, type);
+    const row = trip();
+    Object.assign(row.photos[0], item);
+    const { file } = await exportFile([row]);
+    const [restored] = await importFile(file);
+    assert.equal(restored.photos[0].blob.type, type);
+    const service = simulatedService();
+    const client = service.connect();
+    await client.list();
+    await client.write([restored]);
+    const reader = service.connect();
+    await reader.list();
+    const [saved] = await reader.materialize();
+    assert.equal(saved.photos[0].blob.type, type);
+    assert.equal(await saved.photos[0].blob.text(), bytes);
+    assert.equal(await saved.photos[0].poster.text(), 'still');
+  }
+  await assert.rejects(preparePhoto(new File([bytes], 'test.mov', { type: 'application/octet-stream' })), /请选择/);
+  await assert.rejects(preparePhoto(new File([bytes], 'test.mov.txt')), /请选择/);
+  await assert.rejects(preparePhoto(new File(['not a movie'], 'test.mov')), /识别/);
+});
+
+test('both travel signers bind QuickTime MIME and enforce the same video limit', async () => {
+  const item = { kind: 'media', type: 'video/quicktime', size: 100 * 1024 ** 2, hash: 'a'.repeat(64) };
+  const oss = { async head() { throw Object.assign(new Error(), { status: 404 }); },
+    async signatureUrlV4(method, ttl, { headers }) {
+      assert.equal(headers['content-type'], item.type);
+      assert.equal(headers['content-length'], String(item.size));
+      return 'signed';
+    } };
+  for (const request of [file => ({ action: 'upload', ...file }), file => ({ action: 'uploadBatch', files: [file] })]) {
+    await run(oss, request(item));
+    for (const patch of [{ size: item.size + 1 }, { type: 'video/unknown' }]) {
+      await assert.rejects(run(oss, request({ ...item, ...patch })), { status: 400 });
+    }
+  }
 });

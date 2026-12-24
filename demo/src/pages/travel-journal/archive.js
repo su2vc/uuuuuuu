@@ -1,6 +1,6 @@
 import { RemoteMedia } from './remoteMedia.js';
 import { cleanRecord } from './records.js';
-import { IMAGE_TYPES, MAX_FILE_BYTES, VIDEO_LIMIT, PHOTO_LIMIT } from './diary.js';
+import { VIDEO_TYPES, IMAGE_TYPES, MAX_FILE_BYTES, VIDEO_LIMIT, PHOTO_LIMIT } from './diary.js';
 import { decodeBackup, encodeBackup } from './storage.js';
 
 // The same manifest works on disk and in private object storage. No signed
@@ -60,7 +60,7 @@ export async function unpack(manifest, getFile) {
   const files = new Map();
   for (const [item, field] of attachments(records)) {
     const { hash, size, type } = item[field];
-    const clip = field === 'blob' && type === 'video/mp4';
+    const clip = field === 'blob' && VIDEO_TYPES.has(type);
     if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash) || (!clip && !IMAGE_TYPES.has(type))
       || !Number.isSafeInteger(size) || size <= 0 || size > (clip ? VIDEO_LIMIT : MAX_FILE_BYTES)) throw invalid();
     if (!files.has(hash)) {
