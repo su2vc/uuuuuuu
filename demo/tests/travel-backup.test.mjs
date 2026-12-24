@@ -481,29 +481,3 @@ test('both travel signers bind QuickTime MIME and enforce the same video limit',
     }
   }
 });
-
-
-test('opt-in device cache reopens the authenticated revision without signing image or manifest reads', async t => {
-  const settings = new Map(), entries = new Map();
-  const cache = {
-    async match(k) { return entries.get(k)?.clone(); }, async put(k, v) { entries.set(k, v); },
-    async keys() { return [...entries.keys()]; }, async delete(k) { return entries.delete(k); },
-  };
-  for (const [name, value] of Object.entries({ location: { origin: 'https://journal.test' },
-    localStorage: { getItem: k => settings.get(k), setItem: (k,v) => settings.set(k,v), removeItem: k => settings.delete(k) },
-    caches: { open: async () => cache, delete: async () => entries.clear() } })) {
-    const old = Object.getOwnPropertyDescriptor(globalThis, name);
-    Object.defineProperty(globalThis, name, { configurable: true, value });
-    t.after(() => old ? Object.defineProperty(globalThis, name, old) : delete globalThis[name]);
-  }
-  const service = simulatedService(), first = service.connect();
-  assert.equal(first.deviceCache.enabled, false);
-  await first.list(); await first.deviceCache.toggle(true); await first.write([trip()]);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(entries.size, 2, 'one snapshot and one image, no video');
-  const next = service.connect(); service.actions.length = 0;
-  const [row] = await next.list(); await row.photos[1].blob.image();
-  assert.deepEqual(service.actions, ['current']);
-  await next.deviceCache.toggle(false); assert.equal(entries.size, 0);
-  assert.equal(first.deviceCache.enabled, false);
-});

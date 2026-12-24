@@ -1,4 +1,3 @@
-import { deviceCache } from './deviceCache.js';
 import { basicAuth, httpsUrl, postFunction, privateRequest, retryTransfer, transferFiles } from '../../shared/cloud.js';
 import { formatBytes } from './usage.js';
 import { cleanRecord } from './records.js';
@@ -15,7 +14,13 @@ function deadline(signal, ms) {
 
 export function createJournalClient(endpoint, password, send = fetch) {
   const api = httpsUrl(endpoint);
-  const disk = deviceCache(api);
+  // Only retire storage belonging to this journal endpoint.
+  const legacy = `travel-device-v1:${api}`;
+  try {
+    if (localStorage.getItem(legacy) === 'on' && globalThis.caches) {
+      caches.delete(legacy).then(() => localStorage.removeItem(legacy)).catch(() => {});
+    }
+  } catch { /* Storage restrictions must not block login. */ }
   const authorization = basicAuth(journalUser, password);
   const signedUrl = value => httpsUrl(value, { signed: true });
 
@@ -85,12 +90,9 @@ export function createJournalClient(endpoint, password, send = fetch) {
   const sign = hash => retryTransfer(async () =>
     signedUrl((await call({ action: 'download', hash, kind: 'media' }, signal)).signed), signal);
   const readImage = createImageCache(async hash => {
-    const info = media.get(hash);
-    const cached = await disk.read('media', hash);
-    if (info && cached?.size === info.size && await digest(cached) === hash) return cached;
     const blob = await download('media', hash, signal, 25000);
+    const info = media.get(hash);
     if (info && blob.size !== info.size) throw new Error('照片没有完整加载');
-    if (info && !signal.aborted) disk.put('media', hash, blob);
     return blob;
   }, signal);
 
@@ -150,10 +152,7 @@ export function createJournalClient(endpoint, password, send = fetch) {
           }
         }, signal);
         uploaded.add(hash);
-        if (file.type.startsWith('image/')) {
-          readImage.seed(hash, file);
-          disk.put('media', hash, file);
-        }
+        if (file.type.startsWith('image/')) readImage.seed(hash, file);
         report(`已上传 ${++completed}/${pending.length} · ${formatBytes(file.size)}`);
       }, signal);
     }
@@ -211,12 +210,8 @@ export function createJournalClient(endpoint, password, send = fetch) {
         (head.revision === 0 ? head.hash !== null : !/^[a-f0-9]{64}$/.test(head.hash))) throw new Error('手帐暂时无法读取，请重试。');
     let snapshot = { rows: [], media: new Map() };
     if (head.hash) {
-      let manifest = await disk.read('snapshot', head.hash);
-      if (!manifest || manifest.size > MANIFEST_LIMIT || await digest(manifest) !== head.hash) {
-        manifest = await download('snapshot', head.hash, opening, 20000);
-        if (manifest.size > MANIFEST_LIMIT || await digest(manifest) !== head.hash) throw new Error('日记没能完整读取，请重新打开手帐。');
-        disk.put('snapshot', head.hash, manifest);
-      }
+      const manifest = await download('snapshot', head.hash, opening, 20000);
+      if (manifest.size > MANIFEST_LIMIT || await digest(manifest) !== head.hash) throw new Error('日记没能完整读取，请重新打开手帐。');
       snapshot = await decode(manifest);
     }
     opening.throwIfAborted();
@@ -260,14 +255,12 @@ export function createJournalClient(endpoint, password, send = fetch) {
       const [hash, next] = await Promise.all([digest(manifest), decode(manifest)]);
       await upload('snapshot', hash, manifest, signal);
       report('正在确认保存…');
-      const saved = accept(next, await commit(hash));
-      disk.put('snapshot', hash, manifest);
-      return saved;
+      return accept(next, await commit(hash));
     } finally { saveProgress = undefined; saving = false; }
   }
 
   return {
-    list, write, stageMedia, deviceCache: disk,
+    list, write, stageMedia,
     usage() {
       let bytes = 0;
       for (const file of media.values()) bytes += file.size;
