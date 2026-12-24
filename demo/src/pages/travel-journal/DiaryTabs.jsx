@@ -4,6 +4,22 @@ import { diaryWeekday, formatDiaryDate } from './diary.js';
 
 export function DiaryTabs({ days, activeId, onSelect, prefix, onAdd, disabled = false }) {
   const buttons = useRef([]);
+  const strip = useRef(null);
+  useEffect(() => {
+    const list = strip.current;
+    const wheel = event => {
+      // Leave pinch zoom, Shift+wheel and horizontal trackpad gestures native.
+      if (!event.cancelable || event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientWidth : 1;
+      const max = list.scrollWidth - list.clientWidth;
+      const next = Math.max(0, Math.min(max, list.scrollLeft + event.deltaY * unit));
+      if (Math.abs(next - list.scrollLeft) < 0.5) return;
+      event.preventDefault();
+      list.scrollLeft = next;
+    };
+    list.addEventListener('wheel', wheel, { passive: false });
+    return () => list.removeEventListener('wheel', wheel);
+  }, []);
   const dayOrder = JSON.stringify(days.map(day => day.id));
   useEffect(() => {
     const button = buttons.current[days.findIndex(day => day.id === activeId)];
@@ -26,7 +42,7 @@ export function DiaryTabs({ days, activeId, onSelect, prefix, onAdd, disabled = 
     onSelect(days[next].id);
   };
   return <div className="travel-diary-navigation">
-    <div className="travel-diary-tabs" role="tablist" aria-label="旅行日期">{days.map((day, index) => <button
+    <div ref={strip} className="travel-diary-tabs" role="tablist" aria-label="旅行日期">{days.map((day, index) => <button
       key={day.id} ref={element => { buttons.current[index] = element; }} type="button" role="tab"
       id={`${prefix}-tab-${encodeURIComponent(day.id)}`} aria-controls={`${prefix}-panel-${encodeURIComponent(day.id)}`} aria-selected={day.id === activeId} aria-label={`${formatDiaryDate(day.date)}，${day.entries.length}条记录`}
       tabIndex={day.id === activeId ? 0 : -1} disabled={disabled}

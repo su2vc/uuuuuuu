@@ -41,6 +41,7 @@ function ClipPlayer({ photo }) {
   useEffect(() => {
     const video = player.current;
     let active = true;
+    let posterUrl;
     const native = needsNativePreview(photo);
     const playbackSrc = url => native ? openingFrameURL(url) : url;
     const url = photo.blob instanceof Blob ? URL.createObjectURL(photo.blob) : null;
@@ -58,11 +59,11 @@ function ClipPlayer({ photo }) {
     const pause = () => { if (document.hidden) video.pause(); };
     document.addEventListener('visibilitychange', pause);
     return () => {
+      active = false;
       document.removeEventListener('visibilitychange', pause);
       video.pause();
       video.removeAttribute('src');
       video.load();
-      active = false;
       if (url) URL.revokeObjectURL(url);
       if (posterUrl) {
         video.removeAttribute('poster');
