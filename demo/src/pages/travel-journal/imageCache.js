@@ -6,6 +6,16 @@ export function createImageCache(read, signal, { concurrency = 3, maxBytes = 48 
   const queue = [];
   let active = 0, bytes = 0;
 
+  function seed(hash, blob) {
+    if (signal.aborted || cached.has(hash) || blob.size > maxBytes) return;
+    while (bytes + blob.size > maxBytes && cached.size) {
+      const key = cached.keys().next().value;
+      bytes -= cached.get(key).size;
+      cached.delete(key);
+    }
+    cached.set(hash, blob);
+    bytes += blob.size;
+  }
   function drain() {
     while (active < concurrency && queue.length) {
       const { hash, resolve, reject } = queue.shift();
@@ -15,15 +25,7 @@ export function createImageCache(read, signal, { concurrency = 3, maxBytes = 48 
         return read(hash);
       }).then(blob => {
         signal.throwIfAborted();
-        if (blob.size <= maxBytes) {
-          while (bytes + blob.size > maxBytes && cached.size) {
-            const key = cached.keys().next().value;
-            bytes -= cached.get(key).size;
-            cached.delete(key);
-          }
-          cached.set(hash, blob);
-          bytes += blob.size;
-        }
+        seed(hash, blob);
         return blob;
       }).finally(() => {
         active--;
@@ -41,7 +43,7 @@ export function createImageCache(read, signal, { concurrency = 3, maxBytes = 48 
     }
   }, { once: true });
 
-  return hash => {
+  const get = hash => {
     if (signal.aborted) return Promise.reject(signal.reason);
     if (cached.has(hash)) {
       const blob = cached.get(hash);
@@ -55,4 +57,5 @@ export function createImageCache(read, signal, { concurrency = 3, maxBytes = 48 
     drain();
     return promise;
   };
+  return Object.assign(get, { seed });
 }

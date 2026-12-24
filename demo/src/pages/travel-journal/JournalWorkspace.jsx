@@ -322,7 +322,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
           <Images size={21} weight="duotone" />旅行回忆
         </button>
       </nav>
-      <JournalMenu usage={usage} busy={backupBusy} onExport={exportBackup} onImport={restore} />
+      <JournalMenu cache={cloud?.deviceCache} usage={usage} busy={backupBusy} onExport={exportBackup} onImport={restore} />
     </header>
 
     <div className="travel-workspace">
