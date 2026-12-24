@@ -401,9 +401,14 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
   const type = 'video/quicktime';
   const bytes = '0000ftypqt  test';
   const video = { duration: 1, videoWidth: 8, videoHeight: 8, removeAttribute() {}, load() {},
-    set src(value) { this.onloadedmetadata(); }, set currentTime(value) { this.onseeked(); } };
+    set src(value) {
+      this.readyState = 1;
+      this.onloadedmetadata?.();
+      setImmediate(() => { this.readyState = 2; this.onloadeddata(); });
+    },
+    set currentTime(value) { assert.fail('poster capture must not seek away from the opening frame'); } };
   let draws = 0;
-  const canvas = { getContext: () => ({ clearRect() {}, drawImage() { draws++; }, getImageData: () => ({ data: [draws % 2 ? 0 : 100, draws % 2 ? 0 : 100, draws % 2 ? 0 : 100, 255] }) }), toBlob: cb => cb(picture()) };
+  const canvas = { getContext: () => ({ drawImage(frame) { assert.equal(frame.readyState, 2); draws++; } }), toBlob: cb => cb(picture()) };
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: tag => tag === 'video' ? video : canvas } });
   t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'document', descriptor); else delete globalThis.document; });
@@ -429,7 +434,7 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
   const before = draws;
   const { photos, failures } = await prepareSelection([new File([bytes], 'a.MOV'), new File(['broken'], 'bad.mov'), new File([bytes], 'b.mov')], new AbortController().signal);
   assert.equal(photos.length, 2);
-  assert.equal(draws - before, 4, 'skip dark frames for both valid clips');
+  assert.equal(draws - before, 2, 'draw the first available frame exactly once per clip');
   assert.match(failures.join(), /bad.mov/);
   await assert.rejects(preparePhoto(new File([bytes], 'test.mov', { type: 'application/octet-stream' })), /请选择/);
   await assert.rejects(preparePhoto(new File([bytes], 'test.mov.txt')), /请选择/);
