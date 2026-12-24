@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { basicAuth, httpsUrl, postFunction } from '../src/shared/cloud.js';
+import { basicAuth, httpsUrl, postFunction, transferFiles } from '../src/shared/cloud.js';
 import { formatBytes } from '../src/pages/travel-journal/usage.js';
 
 test('FC rejects insecure destinations and embedded credentials before sending', () => {
@@ -33,6 +33,25 @@ test('media sizes use binary units', () => {
   assert.equal(formatBytes(1536), '1.5 KiB');
   assert.equal(formatBytes(25 * 1024 ** 2), '25.0 MiB');
   assert.equal(formatBytes(2 * 1024 ** 3), '2.0 GiB');
+});
+
+test('并发上传遇到失败，等待已经开始的上传结束后才返回', async () => {
+  let finish;
+  const inFlight = new Promise(resolve => { finish = resolve; });
+  const started = [];
+  const batch = transferFiles([0, 1, 2], 2, async index => {
+    started.push(index);
+    if (index === 0) throw new Error('上传失败');
+    await inFlight;
+  });
+  let settled = false;
+  const rejected = assert.rejects(batch, /上传失败/).then(() => { settled = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(started, [0, 1]);
+  assert.equal(settled, false);
+  finish();
+  await rejected;
+  assert.deepEqual(started, [0, 1]);
 });
 
 test('上传重试遇到权限拒绝或已取消时立即停止', async () => {

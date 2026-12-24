@@ -1,4 +1,4 @@
-import { basicAuth, httpsUrl, postFunction, privateRequest, retryTransfer } from '../../shared/cloud.js';
+import { basicAuth, httpsUrl, postFunction, privateRequest, retryTransfer, transferFiles } from '../../shared/cloud.js';
 import { formatBytes } from './usage.js';
 import { cleanRecord } from './records.js';
 import { RemoteMedia } from './remoteMedia.js';
@@ -40,7 +40,8 @@ export function createJournalClient(endpoint, password, send = fetch) {
     const { exists, signed } = await call({ action: 'upload', kind, hash, type: file.type, size: file.size }, signal);
     if (exists === true) return;
     const response = await send(signedUrl(signed), {
-      ...privateRequest, signal, method: 'PUT', body: file,
+      ...privateRequest, signal: deadline(signal, file.type.startsWith('image/') ? 45000 : 180000),
+      method: 'PUT', body: file,
       headers: { 'Content-Type': file.type, 'x-oss-forbid-overwrite': 'true' },
     });
     if (response.status === 409) {
@@ -155,14 +156,16 @@ export function createJournalClient(endpoint, password, send = fetch) {
       const next = await decode(manifest);
       // A newly selected local File can match media already in the confirmed version.
       for (const hash of media.keys()) files.delete(hash);
-      let index = 0;
-      for (const [hash, file] of files) {
-        report(`正在上传 ${++index}/${files.size} · ${formatBytes(file.size)}`);
+      let completed = 0;
+      if (files.size) report(`正在上传 0/${files.size}`);
+      await transferFiles([...files], 2, async ([hash, file]) => {
         await upload('media', hash, file, signal);
-      }
-      report('正在保存…');
+        report(`已上传 ${++completed}/${files.size} · ${formatBytes(file.size)}`);
+      }, signal);
+      report('正在保存日记…');
       const hash = await digest(manifest);
       await upload('snapshot', hash, manifest, signal);
+      report('正在确认保存…');
       return accept(next, await commit(hash));
     } finally { saving = false; }
   }

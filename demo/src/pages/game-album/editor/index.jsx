@@ -18,7 +18,8 @@ const Preview = lazy(() => import('./Preview.jsx'));
 const tabs = { info: '资料', notes: '笔记', photos: '相片', videos: '视频', settings: '彩蛋', theme: '主题' };
 const libraryKey = src => mediaKey(asset(src));
 const titleFromKey = name => name.replace(/(-[a-f0-9-]{36})?\.mp4$/i, '');
-const message = err => err instanceof TypeError ? '连接失败，请检查网络和上传权限' : err.message;
+const message = err => err.name === 'TimeoutError' ? '等待超时，请重试'
+  : err instanceof TypeError ? '没连上，请检查网络后重试' : err.message;
 
 const editorCache = managementCache(videoApi, editorUser);
 async function openEditor(password, signal) {

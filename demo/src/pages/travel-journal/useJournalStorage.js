@@ -38,7 +38,8 @@ export function useJournalStorage({ cloud, initialRows, setToast, mounted }) {
       return record;
     } catch (error) {
       if (error instanceof ConflictError) setConflict(true);
-      setSaveError(error instanceof TypeError ? '没能确认是否保存成功，先别关闭，重试一下吧。' : error.message || '保存失败，请重试。');
+      setSaveError(error.name === 'TimeoutError' ? '保存等太久了，内容还在，点保存再试一次。'
+        : error instanceof TypeError ? '没能确认是否保存成功，先别关闭，重试一下吧。' : error.message || '保存失败，请重试。');
     } finally {
       setSaving(false);
       setProgress('');

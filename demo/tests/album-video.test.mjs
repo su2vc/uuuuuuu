@@ -86,22 +86,30 @@ test('OSS 只存密文，未配置密钥、用错密钥或篡改片单均拒绝�
 test('中文文件名分片直传，失败只重传当前分片，完成后返回持久地址', async () => {
   const file = new File(['0000ftyp', new Uint8Array(8 * 1024 ** 2)], '海边.mp4');
   const numbers = [];
+  let retried = false;
   const store = {
     initMultipartUpload: async () => ({ uploadId: 'xyz' }),
     signatureUrlV4: async (method, seconds, request, key) => {
       assert.match(key, /^uu-video\/games\/peak\/海边-/);
       numbers.push(request.queries.partNumber);
-      return 'https://storage.example.com/part?signature=mock';
+      return 'https://storage.example.com/part?signature=mock&number=' + request.queries.partNumber;
     },
-    completeMultipartUpload: async (key, id, parts) => assert.deepEqual(parts.map(p => p.number), [1, 2])
+    completeMultipartUpload: async (key, id, parts) => assert.deepEqual(parts, [
+      { number: 1, etag: '1'.repeat(32) }, { number: 2, etag: '2'.repeat(32) },
+    ])
   };
   const clip = await uploadClip(file, 'peak', body => run(store, body), () => {}, new AbortController().signal,
     async (url, options) => {
-      assert.equal(new URL(url).search, '?signature=mock');
+      const params = new URL(url).searchParams;
+      assert.equal(params.get('signature'), 'mock');
       assert.equal(options.credentials, 'omit');
       assert.equal(options.referrerPolicy, 'strict-origin');
       assert.equal(options.headers?.Authorization, undefined);
-      return new Response(null, { status: numbers.length === 2 ? 503 : 200, headers: { ETag: 'a'.repeat(32) } });
+      if (params.get('number') === '2' && !retried) {
+        retried = true;
+        return new Response(null, { status: 503 });
+      }
+      return new Response(null, { headers: { ETag: params.get('number').repeat(32) } });
     });
   assert.deepEqual(numbers, ['1','2','2']);
   assert.equal(clip.title, '海边');

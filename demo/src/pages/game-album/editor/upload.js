@@ -1,9 +1,11 @@
-import { httpsUrl, privateRequest, retryTransfer } from '../../../shared/cloud.js';
+import { httpsUrl, privateRequest, retryTransfer, transferFiles } from '../../../shared/cloud.js';
 
 // The album bucket checks the referring site. Only send the origin, never its path.
 function putAlbumFile(send, signed, body, signal) {
+  const timeout = AbortSignal.timeout(120000);
   return send(httpsUrl(signed, { signed: true }), {
-    ...privateRequest, referrerPolicy: 'strict-origin', method: 'PUT', body, signal,
+    ...privateRequest, referrerPolicy: 'strict-origin', method: 'PUT', body,
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
 }
 
@@ -15,21 +17,23 @@ export async function uploadClip(file, game, call, progress, signal, send = fetc
   if (header !== 'ftyp') throw new Error('无法识别 MP4 文件，请检查视频格式');
   const { key, uploadId, partSize } = await call({ action: 'start', game, size: file.size, name: file.name }, signal);
   const task = { game, key, uploadId, size: file.size };
-  const etags = [];
+  let uploaded = 0;
   try {
-    for (let offset = 0; offset < file.size; offset += partSize) {
+    const offsets = Array.from({ length: Math.ceil(file.size / partSize) }, (_, index) => index * partSize);
+    const etags = await transferFiles(offsets, 2, async (offset, index) => {
       const part = file.slice(offset, offset + partSize, 'application/octet-stream');
       const tag = await retryTransfer(async () => {
-        const { signed } = await call({ ...task, action: 'sign', number: etags.length + 1 }, signal);
+        const { signed } = await call({ ...task, action: 'sign', number: index + 1 }, signal);
         const response = await putAlbumFile(send, signed, part, signal);
         if (!response.ok) throw Object.assign(new Error('上传失败，请检查 OSS 写入权限'), { status: response.status });
         const value = response.headers.get('etag');
         if (!value) throw new Error('无法读取分片校验值，请检查 OSS 跨域规则的 ETag 设置');
         return value;
       }, signal);
-      etags.push(tag);
-      progress(Math.round(99 * (offset + part.size) / file.size));
-    }
+      uploaded += part.size;
+      progress(Math.round(99 * uploaded / file.size));
+      return tag;
+    }, signal);
     const { src } = await call({ ...task, action: 'finish', etags }, signal);
     return { src, title: file.name.slice(0, -4), description: '', type: 'video' };
   } catch (error) {
