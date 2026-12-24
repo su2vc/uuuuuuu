@@ -1,6 +1,6 @@
 import { TravelImage } from './TravelImage.jsx';
 import { RemoteMedia } from './remoteMedia.js';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, MapPin, PencilSimpleLine, Plus, X } from '@phosphor-icons/react';
 import { useModalDialog } from '../../shared/hooks/useModalDialog.js';
 import { formatTravelDates } from './records.js';
@@ -36,6 +36,7 @@ export function TravelList({ records, onSelect, onClose, onAdd }) {
 
 function ClipPlayer({ photo }) {
   const player = useRef(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const video = player.current;
     let active = true;
@@ -43,7 +44,7 @@ function ClipPlayer({ photo }) {
     const url = photo.blob instanceof Blob ? URL.createObjectURL(photo.blob) : null;
     if (url) video.src = url;
     else photo.blob.url().then(src => { if (active) video.src = src; })
-      .catch(() => { if (active) video.setAttribute('aria-label', '视频加载失败'); });
+      .catch(() => { if (active) setFailed(true); });
     if (photo.displaySrc instanceof RemoteMedia) {
       photo.displaySrc.image().then(blob => {
         if (active) {
@@ -67,17 +68,62 @@ function ClipPlayer({ photo }) {
       }
     };
   }, [photo.blob, photo.displaySrc]);
-  return <video ref={player} controls playsInline preload="metadata" poster={typeof photo.displaySrc === 'string' ? photo.displaySrc : undefined} aria-label={photo.caption || '旅行视频'} />;
+  return <>
+    <video ref={player} controls playsInline preload="metadata" hidden={failed}
+      poster={typeof photo.displaySrc === 'string' ? photo.displaySrc : undefined}
+      aria-label={photo.caption || '旅行视频'} onError={() => setFailed(true)} />
+    {failed && <span className="travel-gallery-status" role="status">视频暂时打不开</span>}
+  </>;
+}
+
+function GalleryImage({ photo, index, current, pending, onStatus }) {
+  const fail = useCallback(() => onStatus(index, false), [index, onStatus]);
+  return <TravelImage src={photo.displaySrc} alt={photo.caption || '旅行照片'}
+    className={pending ? 'is-pending' : current ? 'is-current' : undefined}
+    aria-hidden={!current || pending} onLoad={() => onStatus(index, true)} onError={fail} onSourceError={fail} />;
 }
 
 export function PhotoViewer({ photos, initialIndex = 0, label = '旅行回忆', onClose }) {
-  const [index, setIndex] = useState(initialIndex);
+  const [{ index, shown, failed }, setSlide] = useState({ index: initialIndex, shown: null, failed: false });
   const close = useRef(null), dialog = useModalDialog(close);
+  const titleId = useId();
   const photo = photos[index];
-  const step = amount => setIndex(value => (value + amount + photos.length) % photos.length);
-  return <dialog className="travel-photo-viewer" ref={dialog} onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={event => { if (event.target.tagName === 'VIDEO') return; if (event.key === 'ArrowRight') { event.preventDefault(); step(1); } if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); } }}>
-    <header><span>{photo.context || label} <small>{index + 1} / {photos.length}</small></span><button ref={close} className="travel-icon-button" aria-label="关闭影像" onClick={onClose}><X size={24} /></button></header>
-    <div className="travel-photo-viewer-stage"><button className="travel-gallery-arrow" aria-label="上一个影像" onClick={() => step(-1)} disabled={photos.length < 2}><ArrowLeft size={24} /></button>{photo.poster ? <ClipPlayer photo={photo} /> : <TravelImage src={photo.displaySrc} alt={photo.caption || '旅行照片'} />}<button className="travel-gallery-arrow" aria-label="下一个影像" onClick={() => step(1)} disabled={photos.length < 2}><ArrowRight size={24} /></button></div>
-    {photo.caption && <p><PencilSimpleLine size={18} />{photo.caption}</p>}
+  const pending = !photo.poster && index !== shown && !failed;
+  const step = amount => {
+    if (photos.length < 2) return;
+    setSlide(previous => {
+      const next = (previous.index + amount + photos.length) % photos.length;
+      return { index: next, shown: photos[next].poster ? null : previous.shown, failed: false };
+    });
+  };
+  const onStatus = useCallback((loadedIndex, loaded) => setSlide(previous => previous.index === loadedIndex
+    ? { ...previous, shown: loaded ? loadedIndex : null, failed: !loaded }
+    : previous), []);
+  // Keep at most one decoded still while the requested photo loads; never keep a video playing offscreen.
+  const photosInFrame = photo.poster ? [] : pending && shown !== null ? [shown, index] : [index];
+  return <dialog className="travel-photo-viewer" ref={dialog} aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); onClose(); }}
+    onKeyDown={event => {
+      if (event.target.tagName === 'VIDEO') return;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        step(event.key === 'ArrowRight' ? 1 : -1);
+      }
+    }}>
+    <header><h2 id={titleId}>{photo.context || label}</h2><small aria-live="polite">{index + 1} / {photos.length}</small><button ref={close} className="travel-icon-button" aria-label="关闭影像" onClick={onClose}><X size={24} /></button></header>
+    <div className="travel-photo-viewer-stage">
+      <button className="travel-gallery-arrow" aria-label="上一个影像" onClick={() => step(-1)} disabled={photos.length < 2}><ArrowLeft size={24} /></button>
+      <div className="travel-gallery-frame">
+        {photo.poster ? <ClipPlayer key={index} photo={photo} /> : photosInFrame.map(frameIndex =>
+          <GalleryImage key={frameIndex} photo={photos[frameIndex]} index={frameIndex} current={frameIndex === index}
+            pending={frameIndex === index && (pending || failed)} onStatus={onStatus} />)}
+        {pending && <span className="travel-gallery-status is-loading" role="status">照片加载中…</span>}
+        {failed && <span className="travel-gallery-status" role="status">照片暂时打不开</span>}
+      </div>
+      <button className="travel-gallery-arrow" aria-label="下一个影像" onClick={() => step(1)} disabled={photos.length < 2}><ArrowRight size={24} /></button>
+    </div>
+    <footer className="travel-gallery-caption" key={index} tabIndex={photo.caption ? 0 : undefined}>
+      {photo.caption && <p><PencilSimpleLine aria-hidden="true" size={18} /><span>{photo.caption}</span></p>}
+    </footer>
   </dialog>;
 }

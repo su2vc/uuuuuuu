@@ -31,7 +31,7 @@ export class RemoteMedia {
 
 // Sign only images that actually come into view. Map markers use native DOM,
 // while the diary and editor bind the same behavior through a React ref.
-export function bindImage(element, source) {
+export function bindImage(element, source, onSourceError) {
   if (!element || !source) return;
   if (!(source instanceof RemoteMedia)) {
     element.src = source;
@@ -55,7 +55,11 @@ export function bindImage(element, source) {
       objectUrl = URL.createObjectURL(blob);
       element.alt = originalAlt;
       element.src = objectUrl;
-    }).catch(failed);
+    }).catch(() => {
+      if (!active) return;
+      failed();
+      onSourceError?.();
+    });
   };
   element.addEventListener('error', failed);
   const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
