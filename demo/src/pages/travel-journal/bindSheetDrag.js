@@ -1,17 +1,20 @@
-// The slide state belongs to React; only the transient height follows the finger.
 export function bindSheetDrag(panel, setExpanded) {
   let drag = null, blockClick = false;
+  const travel = event => (event.clientY - drag.y) * (drag.expanded ? 1 : -1);
+  const vertical = event => travel(event) > Math.abs(event.clientX - drag.x) * 1.15;
   const finish = (event, cancelled = false) => {
     if (!drag || event.pointerId !== drag.id) return;
-    const { id, y, moved, expanded } = drag;
+    // A fast flick may deliver its first useful position on pointerup.
+    const distance = cancelled ? 0 : travel(event);
+    const flick = distance >= 20 && distance / Math.max(1, event.timeStamp - drag.start) >= .5;
+    const commit = !cancelled && (drag.moved || vertical(event)) && (distance >= 44 || flick);
+    const { target, id, moved, expanded } = drag;
     drag = null;
-    if (moved) {
-      panel.removeAttribute('data-dragging');
-      panel.style.removeProperty('--sheet-drag-height');
-      blockClick = true;
-      if (!cancelled && (event.clientY - y) * (expanded ? 1 : -1) >= 44) setExpanded(!expanded);
-    }
-    if (panel.hasPointerCapture(id)) panel.releasePointerCapture(id);
+    blockClick = moved || commit;
+    panel.removeAttribute('data-dragging');
+    panel.style.removeProperty('--sheet-visible');
+    if (commit) setExpanded(!expanded);
+    if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
   };
   const down = event => {
     if (drag) { finish({ pointerId: drag.id }, true); return; }
@@ -19,27 +22,28 @@ export function bindSheetDrag(panel, setExpanded) {
     if (!event.isPrimary || event.pointerType === 'mouse' || !panel.querySelector('.travel-mobile-sheet-handle').offsetWidth) return;
     const expanded = panel.classList.contains('is-expanded');
     if (expanded && !event.target.closest('.travel-mobile-sheet-handle, .travel-place-heading')) return;
-    drag = { expanded, id: event.pointerId, x: event.clientX, y: event.clientY, height: panel.offsetHeight, moved: false };
+    // Capture on the original target, not the panel: taps on its buttons still click normally.
+    const target = event.target;
+    target.setPointerCapture(event.pointerId);
+    const height = panel.parentElement.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
+    drag = { expanded, target, height, start: event.timeStamp, id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
   };
   const move = event => {
     if (!drag || event.pointerId !== drag.id) return;
-    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     if (!drag.moved) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
-      if (Math.abs(dx) * 1.2 >= Math.abs(dy) || dy * (drag.expanded ? 1 : -1) <= 0) { drag = null; return; }
+      if (Math.max(Math.abs(event.clientX - drag.x), Math.abs(event.clientY - drag.y)) < 4) return;
+      if (!vertical(event)) { finish(event, true); return; }
       drag.moved = true;
-      panel.setPointerCapture(event.pointerId);
       panel.setAttribute('data-dragging', '');
     }
-    panel.style.setProperty('--sheet-drag-height', `${drag.height - dy}px`);
+    panel.style.setProperty('--sheet-visible', `${drag.height + drag.y - event.clientY}px`);
   };
-  const up = event => finish(event);
   const cancel = event => finish(event, true);
   const click = event => {
     if (blockClick && event.detail !== 0) { event.preventDefault(); event.stopPropagation(); }
     blockClick = false;
   };
-  const events = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel, lostpointercapture: event => { if (event.target === panel) cancel(event); } };
+  const events = { pointerdown: down, pointermove: move, pointerup: event => finish(event), pointercancel: cancel, lostpointercapture: cancel };
   for (const [name, handler] of Object.entries(events)) panel.addEventListener(name, handler);
   panel.addEventListener('click', click, true);
   return () => {
