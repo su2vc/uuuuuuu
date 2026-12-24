@@ -98,7 +98,6 @@
   .travel-diary-editor { width: calc(100vw - 20px); }
   .travel-diary-editor .travel-diary-navigation { top: -19px; }
   .travel-moment-editor { padding: 11px 12px 14px; }
-  .travel-moment-editor .travel-editor-photo > input { min-height: 36px; font-size: 16px; }
   .travel-moment-editor-heading > label > input { min-height: 40px; font-size: 16px; }
   .travel-editor-day-heading { align-items: flex-end; gap: 8px; }
   .travel-editor-day-heading > label { display: block; font-size: 11px; }

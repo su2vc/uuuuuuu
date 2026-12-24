@@ -6,7 +6,7 @@ import { createJournalClient } from '../src/pages/travel-journal/cloud.js';
 import { createImageCache } from '../src/pages/travel-journal/imageCache.js';
 import { exampleRecords } from './travel-fixtures.mjs';
 import { cleanRecord } from '../src/pages/travel-journal/records.js';
-import { clipTime, preparePhoto } from '../src/pages/travel-journal/photos.js';
+import { clipTime, preparePhoto, prepareSelection } from '../src/pages/travel-journal/photos.js';
 import { exportFile, importFile, pack, unpack } from '../src/pages/travel-journal/archive.js';
 import { prepareImport, encodeBackup } from '../src/pages/travel-journal/storage.js';
 
@@ -402,7 +402,8 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
   const bytes = '0000ftypqt  test';
   const video = { duration: 1, videoWidth: 8, videoHeight: 8, removeAttribute() {}, load() {},
     set src(value) { this.onloadedmetadata(); }, set currentTime(value) { this.onseeked(); } };
-  const canvas = { getContext: () => ({ drawImage() {} }), toBlob: cb => cb(picture()) };
+  let draws = 0;
+  const canvas = { getContext: () => ({ clearRect() {}, drawImage() { draws++; }, getImageData: () => ({ data: [draws % 2 ? 0 : 100, draws % 2 ? 0 : 100, draws % 2 ? 0 : 100, 255] }) }), toBlob: cb => cb(picture()) };
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: tag => tag === 'video' ? video : canvas } });
   t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'document', descriptor); else delete globalThis.document; });
@@ -425,6 +426,11 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
     assert.equal(await saved.photos[0].blob.text(), bytes);
     assert.equal(await saved.photos[0].poster.text(), 'still');
   }
+  const before = draws;
+  const { photos, failures } = await prepareSelection([new File([bytes], 'a.MOV'), new File(['broken'], 'bad.mov'), new File([bytes], 'b.mov')], new AbortController().signal);
+  assert.equal(photos.length, 2);
+  assert.equal(draws - before, 4, 'skip dark frames for both valid clips');
+  assert.match(failures.join(), /bad.mov/);
   await assert.rejects(preparePhoto(new File([bytes], 'test.mov', { type: 'application/octet-stream' })), /请选择/);
   await assert.rejects(preparePhoto(new File([bytes], 'test.mov.txt')), /请选择/);
   await assert.rejects(preparePhoto(new File(['not a movie'], 'test.mov')), /识别/);

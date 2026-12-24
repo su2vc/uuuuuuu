@@ -19,6 +19,20 @@ export async function preparePhoto(file, signal) {
   } finally { bitmap.close(); }
 }
 
+// Decode one at a time on mobile; a bad clip must not discard its neighbours.
+export async function prepareSelection(files, signal) {
+  const photos = [], failures = [];
+  for (const file of files) {
+    signal.throwIfAborted();
+    try { photos.push(await preparePhoto(file, signal)); }
+    catch (error) {
+      signal.throwIfAborted();
+      failures.push(`${file.name}：${error.message || '无法读取文件'}`);
+    }
+  }
+  return { photos, failures };
+}
+
 export function clipTime(seconds) {
   const whole = Math.max(1, Math.round(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
@@ -41,22 +55,36 @@ async function prepareClip(file, type, signal) {
   const cancel = signal ? AbortSignal.any([signal, stop]) : stop;
   let fail;
   try {
-    await new Promise((resolve, reject) => {
+    // Assign handlers before src/currentTime (cached metadata and short seeks can be fast).
+    const wait = (event, start) => new Promise((resolve, reject) => {
+      cancel.throwIfAborted();
       fail = () => reject(new Error('无法读取视频画面，请尝试 H.264 编码的 MP4。'));
       video.onerror = fail;
       cancel.addEventListener('abort', fail, { once: true });
-      video.onloadedmetadata = () => {
-        if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth) return fail();
-        video.currentTime = Math.min(0.4, video.duration / 2);
-      };
-      video.onseeked = resolve;
-      video.src = source;
+      video[event] = () => { cancel.removeEventListener('abort', fail); resolve(); };
+      start();
     });
+    video.preload = 'auto';
+    await wait('onloadedmetadata', () => { video.src = source; });
+    if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth) throw new Error('视频时长或画面无效。');
     const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
     canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    for (const fraction of [0.25, 0.55, 0.8]) {
+      await wait('onseeked', () => { video.currentTime = video.duration * fraction; });
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let visible = 0, samples = 0;
+      for (let i = 0; i < data.length; i += 4 * 17) {
+        const light = (data[i] + data[i + 1] + data[i + 2]) / 3;
+        if (data[i + 3] > 128 && light > 18 && light < 237) visible++;
+        samples++;
+      }
+      if (visible > samples * 0.04) break;
+    }
     const poster = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
     if (!poster) throw new Error('视频封面生成失败，请重试。');
     return { id: crypto.randomUUID(), blob, poster, duration: video.duration, caption: '' };

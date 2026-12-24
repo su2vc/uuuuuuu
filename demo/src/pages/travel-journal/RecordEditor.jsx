@@ -4,7 +4,7 @@ import { Check, Clock, ImageSquare, MapPin, Plus, Trash, X, ArrowCounterClockwis
 import { useModalDialog } from '../../shared/hooks/useModalDialog.js';
 import { createDiaryDay, createDiaryEntry, formatDiaryDate, nextDiaryDate, PHOTO_LIMIT, sortDiaryDays } from './diary.js';
 import { DiaryTabs } from './DiaryTabs.jsx';
-import { clipTime, preparePhoto } from './photos.js';
+import { clipTime, prepareSelection } from './photos.js';
 import { usePhotoURLs } from './usePhotoURLs.js';
 
 export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, onSave, onClose, onPickPosition, busy, error, cloud, progress, conflict }) {
@@ -87,11 +87,10 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
     processingTask.current = new AbortController();
     setProcessing(true);
     try {
-      const photos = [];
-      for (const file of files) {
-        photos.push(await preparePhoto(file, processingTask.current.signal));
-        if (!mounted.current) return;
-      }
+      const { photos, failures } = await prepareSelection(files, processingTask.current.signal);
+      if (!mounted.current) return;
+      if (failures.length) setLocalError(`已添加 ${photos.length} 个，未添加：${failures.join('；')}`);
+      if (!photos.length) return;
       updateEntry(target.dayId, target.entryId, { photos: [...entry.photos, ...photos] });
       if (cloud) {
         setUploading(count => count + 1);
@@ -127,7 +126,6 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
                 {previews.get(photo.id) ? <TravelImage src={previews.get(photo.id)} alt={photo.caption || '旅行照片'} loading="lazy" decoding="async" /> : <span className="travel-editor-photo-pending"><ImageSquare size={24} /></span>}
                 {photo.poster && <span className="travel-clip-mark">▶ {clipTime(photo.duration)}</span>}
                 <button type="button" aria-label={`移除${photo.caption || '影像'}`} onClick={() => updateEntry(day.id, entry.id, { photos: entry.photos.filter(item => item.id !== photo.id) })}><Trash size={15} /></button>
-                <input aria-label="影像说明" value={photo.caption} maxLength={300} placeholder="写一句说明" onChange={event => updateEntry(day.id, entry.id, { photos: entry.photos.map(item => item.id === photo.id ? { ...item, caption: event.target.value } : item) })} />
               </div>)}</div> : <button type="button" className="travel-moment-add-photos" onClick={() => choosePhotos(entry.id)}><ImageSquare size={21} weight="duotone" /> 选照片或视频</button>}
             </fieldset>;
           })}</div>
