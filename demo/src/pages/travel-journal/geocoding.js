@@ -32,6 +32,8 @@ export function normalizeSearchResults(data) {
       id: String(item.place_id), place: placeName(item.name || item.display_name?.split(',')[0]),
       label: item.display_name || item.name, country: placeName(item.address?.country),
       longitude, latitude, zoom, type,
+      // Overseas city points need not have an equivalent polygon in our administrative atlas.
+      cityPoint: cityTypes.has(type) && item.address?.country_code?.toLowerCase() !== 'cn',
     });
   }
   return results;

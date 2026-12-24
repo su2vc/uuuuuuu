@@ -56,7 +56,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
   const selectedArea = candidate || (picking ? null : draft || selected);
   const cityRecords = selected ? visible.filter(record => sameCity(record, selected)) : [];
   const countryOptions = useMemo(() => countries.toSorted((a, b) => a.place.localeCompare(b.place, 'zh-CN')), [countries]);
-  const hasCities = area => Boolean(catalog.countries.CHN.children?.[area?.region.id]);
+  const hasCities = area => Boolean(catalog.countries.CHN.children?.[area?.region?.id]);
 
   const showWorld = () => {
     boundaryRequest.current += 1;
@@ -169,9 +169,9 @@ export default function JournalWorkspace({ cloud, initialRows }) {
     const day = createDiaryDay();
     setDraft({ id: crypto.randomUUID(), title: '', place: point?.place || '', country: point?.country || '', longitude: point?.longitude ?? 0, latitude: point?.latitude ?? 0, ...(point?.region ? { region: point.region } : {}), startDate: '', endDate: '', note: '', photos: [], days: [day] });
     setEditorTarget({ dayId: day.id, entryId: '' });
-    setEditing(Boolean(point?.region));
-    setPicking(!point?.region);
-    if (!point?.region) setMobileExpanded(false);
+    setEditing(Boolean(point));
+    setPicking(!point);
+    if (!point) setMobileExpanded(false);
     if (!point) searchInput.current?.focus({ preventScroll: true });
   };
 
@@ -188,7 +188,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
     setSearchError('');
     setLocating(true);
     try {
-      let area = point.region ? point : findArea(areas, point.longitude, point.latitude);
+      let area = point.region || point.cityPoint ? point : findArea(areas, point.longitude, point.latitude);
       if (!area) {
         const country = findArea(countries, point.longitude, point.latitude);
         if (!country) throw new Error('先选国家，再选想去的地方。');
@@ -281,6 +281,11 @@ export default function JournalWorkspace({ cloud, initialRows }) {
     setQuery(result.place);
     if (result.region?.level === 'ADM0') { browseAreas(result.region.countryCode, null, true); return; }
     if (result.region?.level) { chooseCity(result); map.current?.focusArea(result); return; }
+    if (result.cityPoint) {
+      chooseCity(result);
+      map.current?.focus([result.longitude, result.latitude], result.zoom);
+      return;
+    }
     const country = findArea(countries, result.longitude, result.latitude);
     if (result.type === 'country' && country) { browseAreas(country.region.countryCode, null, true); return; }
     if (country) {
@@ -334,7 +339,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
             {!!results.length && <div className="travel-search-results" aria-label="地点搜索结果">{results.map(result => <button key={result.id} onClick={() => chooseSearch(result)}><MapPin size={18} /><span><strong>{result.place}</strong><small>{result.label}</small></span><ArrowRight size={16} /></button>)}</div>}
             {searchError && <div className="travel-search-message" role="status">{searchError}</div>}
           </div>
-          <button className="travel-primary travel-add-button" disabled={locating || backupBusy || (picking && !candidate)} onClick={() => picking ? pick(candidate) : beginRecord(candidate?.region ? candidate : undefined)}><Plus size={21} weight="bold" /><span>{picking && !candidate ? '选地点' : '记录旅行'}</span></button>
+          <button className="travel-primary travel-add-button" disabled={locating || backupBusy || (picking && !candidate)} onClick={() => picking ? pick(candidate) : beginRecord(candidate)}><Plus size={21} weight="bold" /><span>{picking && !candidate ? '选地点' : '记录旅行'}</span></button>
         </div>
         <div className="travel-region-browser" aria-label="地点选择">
           <div className="travel-region-path"><Compass size={17} weight="duotone" /><button onClick={showWorld}>世界</button><span>/</span><select aria-label="选择国家或地区" value={browseCountry} disabled={!countries.length} onChange={event => browseAreas(event.target.value, null, true)}><option value="" disabled>选择国家 / 地区</option>{countryOptions.map(country => <option key={country.region.id} value={country.region.countryCode}>{country.place}</option>)}</select>{parentArea && <><span>/</span><button onClick={() => browseAreas(browseCountry, null, true)}>{parentArea.place} ↑</button></>}</div>
@@ -352,7 +357,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
           {cityRecords.length > 1 && <nav className="travel-city-trips" aria-label={`${selected.place}的旅行记录`}>{cityRecords.map(record => <button key={record.id} className={record.id === selected.id ? 'is-active' : ''} onClick={() => select(record.id)} aria-current={record.id === selected.id ? 'true' : undefined}><span>{record.title}</span><small>{formatTravelDates(record)}</small></button>)}</nav>}
           <TravelDiary key={selected.id} record={selected} activeDayId={diaryDayId} onSelectDay={setDiaryDayId} onEdit={editSelected} disabled={backupBusy} onViewPhotos={(photos, index, label) => setViewer({ photos, index, label })} />
           <footer className="travel-journal-footer"><button className="travel-outline-button" onClick={() => editSelected()} disabled={backupBusy}><PencilSimpleLine size={20} /> 编辑日记</button><span><Check size={19} />{selected.isExample ? '示例记录' : cloud ? '已保存' : '仅本次预览'}</span></footer>
-          <button className="travel-city-add" onClick={() => beginRecord(selected.region ? selected : undefined)} disabled={backupBusy}><Plus size={17} /> 在{selected.place}再记一段</button>
+          <button className="travel-city-add" onClick={() => beginRecord(selected)} disabled={backupBusy}><Plus size={17} /> 在{selected.place}再记一段</button>
         </> : <JournalCover candidate={candidate} picking={picking} disabled={backupBusy || locating}
           onStart={() => picking ? pick(candidate) : beginRecord(candidate)} />}
         </div>

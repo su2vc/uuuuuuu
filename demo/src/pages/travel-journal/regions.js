@@ -82,6 +82,7 @@ export function regionBounds(geometry) {
 }
 
 export function regionLevelLabel(region) {
+  if (!region) return '地点坐标';
   if (region?.level === 'ADM0') return '国家 / 地区';
   if (region?.level === 'ADM2') return '市级';
   if (region?.level === 'ADM1') {
