@@ -431,6 +431,26 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
     assert.equal(await saved.photos[0].blob.text(), bytes);
     assert.equal(await saved.photos[0].poster.text(), 'still');
   }
+  // Metadata and frame decode can both fail in Safari without invalidating the original.
+  const src = Object.getOwnPropertyDescriptor(video, 'src');
+  Object.defineProperty(video, 'src', { configurable: true, set() { this.duration = NaN; this.onerror(); } });
+  const batch = await prepareSelection(['a', 'b'].map(n => new File([bytes + n], n + '.mov')), new AbortController().signal);
+  assert.deepEqual(batch.failures, []);
+  assert.equal(batch.photos.length, 2);
+  assert.equal(batch.photos[0].duration, null);
+  assert.equal(clipTime(null), '视频');
+  assert.equal(batch.photos[0].poster.type, 'image/png');
+  const fallbackTrip = trip();
+  fallbackTrip.days[0].entries[0].photos = batch.photos;
+  const offline = await exportFile([cleanRecord(fallbackTrip)]);
+  const [restoredFallback] = await importFile(offline.file);
+  const client = simulatedService().connect();
+  await client.list();
+  await client.write([restoredFallback]);
+  const [reopened] = await client.materialize();
+  assert.deepEqual(await Promise.all(reopened.photos.map(p => p.blob.text())), [bytes+'a', bytes+'b']);
+  Object.defineProperty(video, 'src', src);
+  video.duration = 1;
   const before = draws;
   const { photos, failures } = await prepareSelection([new File([bytes], 'a.MOV'), new File(['broken'], 'bad.mov'), new File([bytes], 'b.mov')], new AbortController().signal);
   assert.equal(photos.length, 2);

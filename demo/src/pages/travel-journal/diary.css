@@ -35,7 +35,7 @@
 .travel-diary-photos button:hover { transform: translateY(-2px) rotate(-1deg); }
 .travel-diary-photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 .travel-diary-photos.is-single img { aspect-ratio: 1.35; }
-.travel-diary-photos button > span { position: absolute; inset: 3px 3px 7px; display: grid; place-items: center; color: #fffaf0; background: #654b3699; font-size: 23px; }
+.travel-diary-photos button > span:not(.travel-image-frame) { position: absolute; inset: 3px 3px 7px; display: grid; place-items: center; color: #fffaf0; background: #654b3699; font-size: 23px; }
 .travel-diary-add-moment { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 46px; padding: 10px 14px; color: #a16b4f; background: #f6ead7; border: 1px dashed #c9ac88; border-radius: 8px; font-size: 13px; transition: background .18s; }
 .travel-diary-add-moment:hover { background: #f0ddc2; }
 .travel-diary-add-moment > svg:last-child:not(:first-child) { color: #c0a080; }
@@ -156,3 +156,10 @@
   .travel-page .travel-sync-status { width: 18px; white-space: nowrap; overflow: hidden }
   .travel-sync-status svg { flex-shrink: 0 }
 }
+
+.travel-image-frame { display: block; position: relative; }
+.travel-image-frame:not([data-state="ready"]) img { opacity: 0; }
+.travel-image-indicator { position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; color: #76897b; text-align: center; }
+.travel-image-frame[data-state="loading"] .travel-image-indicator { border: 2px solid #728a7533; border-top-color: #527661; border-radius: 50%; animation: travel-image-turn .85s linear infinite; }
+@keyframes travel-image-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .travel-image-frame[data-state="loading"] .travel-image-indicator { animation: none; } }

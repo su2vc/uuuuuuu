@@ -124,7 +124,8 @@ export function createJournalClient(endpoint, password, send = fetch) {
           batchAvailable = false;
         }
       }
-      await transferFiles(batch, 2, async ([hash, file]) => {
+      const concurrency = batch.some(([, file]) => file.type.startsWith('video/')) ? 1 : 2;
+      await transferFiles(batch, concurrency, async ([hash, file]) => {
         let grant = grants?.get(hash);
         const refreshAt = Date.now() + 300000;
         await retryTransfer(async () => {

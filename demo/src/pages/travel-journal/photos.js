@@ -34,8 +34,15 @@ export async function prepareSelection(files, signal) {
 }
 
 export function clipTime(seconds) {
+  if (seconds === null) return '视频';
   const whole = Math.max(1, Math.round(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+// Small reusable play tile, independent of the device's image/video encoders.
+let placeholder;
+function genericClipPoster() {
+  return placeholder ??= new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAA0ElEQVR4nO3QsQ0CUQDD0BuPEejZmyEoqG8D6L4dyZIHSN71eD3rRxe+QF5AAQUUUEDiAgoooIACEhdQQAEFFJC4gJRA388bf24HWjEigSaYeCA5kwVIayQCcjLpgGxGRiAVkxdIYqQGMjANALFGG0Ag0xIQYjQGdJ5pEuik0STQyaljQOenLgEhUzeAkJEzQKCOHYilsQPhNF4gHEUNhIt4gXALNRAO4QXCCbxA+Hk1EP5cDTRUQAEFFFBA4gIKKKCAAhIXUEABBRSQuID+dAPrtYtfNtnuDgAAAABJRU5ErkJggg=='), c => c.charCodeAt(0))], { type: 'image/png' });
 }
 
 async function prepareClip(file, type, signal) {
@@ -51,7 +58,7 @@ async function prepareClip(file, type, signal) {
   video.playsInline = true;
   const blob = file.type === type ? file : file.slice(0, file.size, type);
   const source = URL.createObjectURL(blob);
-  const stop = AbortSignal.timeout(20000);
+  const stop = AbortSignal.timeout(3500);
   const cancel = signal ? AbortSignal.any([signal, stop]) : stop;
   let fail;
   try {
@@ -75,6 +82,12 @@ async function prepareClip(file, type, signal) {
     const poster = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
     if (!poster) throw new Error('视频封面生成失败，请重试。');
     return { id: crypto.randomUUID(), blob, poster, duration: video.duration, caption: '' };
+  } catch {
+    // The original passes the container and size checks above. A local decoder
+    // or canvas failure should not decide whether the file can be stored.
+    signal?.throwIfAborted();
+    return { id: crypto.randomUUID(), blob, poster: genericClipPoster(),
+      duration: Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null, caption: '' };
   } finally {
     cancel.removeEventListener('abort', fail);
     video.onloadeddata = video.onerror = null;
