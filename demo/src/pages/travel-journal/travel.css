@@ -178,7 +178,7 @@
 .travel-inline-button { display: flex; align-items: center; gap: 5px; color: #ae7156; font-size: 13px; }
 .travel-editor-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .travel-editor-photo { position: relative; min-width: 0; padding: 5px; background: #fffdf5; border: 1px solid #e4d9c5; border-radius: 4px; }
-.travel-editor-photo img { display: block; width: 100%; aspect-ratio: 1.1; object-fit: cover; }
+.travel-editor-photo :is(img, .travel-image-frame video) { display: block; width: 100%; aspect-ratio: 1.1; object-fit: cover; }
 .travel-editor-photo > button { position: absolute; right: 8px; top: 8px; width: 29px; height: 29px; border-radius: 50%; background: #fff8e9f0; display: grid; place-items: center; }
 .travel-form-error { padding: 11px 14px; color: #a25745; background: #f8e9dc; border-radius: 6px; font-size: 13px; }
 .travel-editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 29px; border-top: 1px solid #e0d2b8; }

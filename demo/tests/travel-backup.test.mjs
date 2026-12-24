@@ -404,18 +404,6 @@ test('上传或读取短暂断网后重新核对摘要，丢失成功响应时�
 test('iPhone MOV preserves MIME and bytes from picker to archive and cloud restore', async t => {
   const type = 'video/quicktime';
   const bytes = '0000ftypqt  test';
-  const video = { duration: 1, videoWidth: 8, videoHeight: 8, removeAttribute() {}, load() {},
-    set src(value) {
-      this.readyState = 1;
-      this.onloadedmetadata?.();
-      this.onloadeddata?.();
-    },
-    set currentTime(value) { assert.equal(value, this.duration / 2); setImmediate(() => { this.readyState = 2; this.onseeked(); }); } };
-  let draws = 0;
-  const canvas = { getContext: () => ({ drawImage(frame) { assert.equal(frame.readyState, 2); draws++; } }), toBlob: cb => cb(picture()) };
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: tag => tag === 'video' ? video : canvas } });
-  t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'document', descriptor); else delete globalThis.document; });
   for (const mime of [type, '']) {
     const item = await preparePhoto(new File([bytes], 'IMG_0123.MOV', { type: mime }));
     assert.equal(item.blob.type, type);
@@ -433,11 +421,8 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
     const [saved] = await reader.materialize();
     assert.equal(saved.photos[0].blob.type, type);
     assert.equal(await saved.photos[0].blob.text(), bytes);
-    assert.equal(await saved.photos[0].poster.text(), 'still');
+    assert.equal(saved.photos[0].poster.type, 'image/png');
   }
-  // Metadata and frame decode can both fail in Safari without invalidating the original.
-  const src = Object.getOwnPropertyDescriptor(video, 'src');
-  Object.defineProperty(video, 'src', { configurable: true, set() { this.duration = NaN; this.onerror(); } });
   const batch = await prepareSelection(['a', 'b'].map(n => new File([bytes + n], n + '.mov')), new AbortController().signal);
   assert.deepEqual(batch.failures, []);
   assert.equal(batch.photos.length, 2);
@@ -454,12 +439,8 @@ test('iPhone MOV preserves MIME and bytes from picker to archive and cloud resto
   await client.write([restoredFallback]);
   const [reopened] = await client.materialize();
   assert.deepEqual(await Promise.all(reopened.photos.map(p => p.blob.text())), [bytes+'a', bytes+'b']);
-  Object.defineProperty(video, 'src', src);
-  video.duration = 1;
-  const before = draws;
   const { photos, failures } = await prepareSelection([new File([bytes], 'a.MOV'), new File(['broken'], 'bad.mov'), new File([bytes], 'b.mov')], new AbortController().signal);
   assert.equal(photos.length, 2);
-  assert.equal(draws - before, 2, 'draw the first available frame exactly once per clip');
   assert.match(failures.join(), /bad.mov/);
   await assert.rejects(preparePhoto(new File([bytes], 'test.mov', { type: 'application/octet-stream' })), /请选择/);
   await assert.rejects(preparePhoto(new File([bytes], 'test.mov.txt')), /请选择/);

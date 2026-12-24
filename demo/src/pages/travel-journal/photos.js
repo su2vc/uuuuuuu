@@ -1,4 +1,3 @@
-import { loadMidpoint } from './midpoint.js';
 import { VIDEO_TYPES, IMAGE_TYPES, MAX_FILE_BYTES, VIDEO_LIMIT } from './diary.js';
 
 export async function preparePhoto(file, signal) {
@@ -58,34 +57,7 @@ async function prepareClip(file, type, signal) {
     throw new Error('无法识别 MP4 或 MOV 视频。');
   }
   signal?.throwIfAborted();
-  const video = document.createElement('video');
-  video.muted = true;
-  video.playsInline = true;
+  // Keep the small shared poster for archive/FC compatibility, not for display.
   const blob = file.type === type ? file : file.slice(0, file.size, type);
-  const source = URL.createObjectURL(blob);
-  const stop = AbortSignal.timeout(3500);
-  const cancel = signal ? AbortSignal.any([signal, stop]) : stop;
-  try {
-    video.preload = 'auto';
-    await loadMidpoint(video, source, cancel);
-    if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth) throw new Error('视频时长或画面无效。');
-    const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-    const poster = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
-    if (!poster) throw new Error('视频封面生成失败，请重试。');
-    return { id: crypto.randomUUID(), blob, poster, duration: video.duration, caption: '' };
-  } catch {
-    // The original passes the container and size checks above. A local decoder
-    // or canvas failure should not decide whether the file can be stored.
-    signal?.throwIfAborted();
-    return { id: crypto.randomUUID(), blob, poster: genericClipPoster(), pendingPoster: true,
-      duration: Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null, caption: '' };
-  } finally {
-    video.removeAttribute('src');
-    video.load();
-    URL.revokeObjectURL(source);
-  }
+  return { id: crypto.randomUUID(), blob, poster: genericClipPoster(), pendingPoster: true, duration: null, caption: '' };
 }
