@@ -6,6 +6,7 @@ import { asset } from '../../shared/assets.js';
 import { MapPanel } from './map/MapPanel.jsx';
 import { CITY_MAP_ZOOM } from './map/config.js';
 import { JournalCover } from './JournalCover.jsx';
+import { bindSheetDrag } from './bindSheetDrag.js';
 import { JournalMenu } from './JournalMenu.jsx';
 import { useJournalStorage } from './useJournalStorage.js';
 import catalog from 'virtual:travel-catalog';
@@ -27,6 +28,9 @@ export default function JournalWorkspace({ cloud, initialRows }) {
   const [browseCountry, setBrowseCountry] = useState(''), [parentArea, setParentArea] = useState(null);
   const [boundaryLoading, setBoundaryLoading] = useState(true), [boundaryError, setBoundaryError] = useState(''), [boundaryAttempt, setBoundaryAttempt] = useState(0);
   const [toast, setToast] = useState(''), [tab, setTab] = useState('map'), [mobileExpanded, setMobileExpanded] = useState(false);
+  const sheet = useRef(null), sheetContent = useRef(null);
+  useEffect(() => bindSheetDrag(sheet.current, setMobileExpanded), []);
+  useEffect(() => { if (!mobileExpanded) sheetContent.current.scrollTop = 0; }, [mobileExpanded]);
   const [picking, setPicking] = useState(false), [draft, setDraft] = useState(null), [editing, setEditing] = useState(false);
   const [query, setQuery] = useState(''), [searching, setSearching] = useState(false), [searchError, setSearchError] = useState(''), [results, setResults] = useState([]), [candidate, setCandidate] = useState(null);
   const [viewer, setViewer] = useState(null), [locating, setLocating] = useState(false);
@@ -340,8 +344,9 @@ export default function JournalWorkspace({ cloud, initialRows }) {
         {!locating && candidate && !editing && (!picking || hasCities(candidate)) && <div className="travel-candidate"><MapPin size={20} /><span>{candidate.place}<small>{regionLevelLabel(candidate.region)}</small></span><button disabled={backupBusy} onClick={() => picking ? pick(candidate) : beginRecord(candidate)}>记录这里</button>{hasCities(candidate) && <button onClick={() => { setCandidate(null); browseAreas('CHN', candidate, true); }}>查看城市</button>}<button className="travel-icon-button" aria-label="关闭地点" onClick={() => setCandidate(null)}><X size={17} /></button></div>}
       </section>
 
-      <aside className={`travel-journal-panel${mobileExpanded ? ' is-expanded' : ''}`} aria-label="旅行记录">
-        <button className="travel-mobile-sheet-handle" onClick={() => setMobileExpanded(value => !value)} aria-label={mobileExpanded ? '收起旅行记录' : '展开旅行记录'}>{mobileExpanded ? <ArrowDown size={20} /> : <ArrowUp size={20} />}</button>
+      <aside ref={sheet} className={`travel-journal-panel${mobileExpanded ? ' is-expanded' : ''}`} aria-label="旅行记录">
+        <button className="travel-mobile-sheet-handle" aria-expanded={mobileExpanded} onClick={() => setMobileExpanded(value => !value)} aria-label={mobileExpanded ? '收起旅行记录' : '展开旅行记录'}>{mobileExpanded ? <ArrowDown size={20} /> : <ArrowUp size={20} />}</button>
+        <div className="travel-sheet-content" ref={sheetContent}>
         {selected ? <>
           <div className="travel-place-heading"><div><h1>{selected.place}</h1><p>{selected.country}{selected.region?.level && <><span>·</span>{regionLevelLabel(selected.region)}</>}<span>·</span>{formatTravelDates(selected)}</p></div>{selected.isExample && <span className="travel-example-label">示例旅程</span>}</div>
           {cityRecords.length > 1 && <nav className="travel-city-trips" aria-label={`${selected.place}的旅行记录`}>{cityRecords.map(record => <button key={record.id} className={record.id === selected.id ? 'is-active' : ''} onClick={() => select(record.id)} aria-current={record.id === selected.id ? 'true' : undefined}><span>{record.title}</span><small>{formatTravelDates(record)}</small></button>)}</nav>}
@@ -350,6 +355,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
           <button className="travel-city-add" onClick={() => beginRecord(selected.region ? selected : undefined)} disabled={backupBusy}><Plus size={17} /> 在{selected.place}再记一段</button>
         </> : <JournalCover candidate={candidate} picking={picking} disabled={backupBusy || locating}
           onStart={() => picking ? pick(candidate) : beginRecord(candidate)} />}
+        </div>
       </aside>
     </div>
     {backupBusy && <div className="travel-toast" role="status">{progress || '正在整理备份…'}</div>}
