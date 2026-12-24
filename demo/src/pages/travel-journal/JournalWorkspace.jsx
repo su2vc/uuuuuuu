@@ -165,7 +165,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
     setDiaryDayId('');
     setMobileExpanded(false);
     const record = locatedRecords.find(item => item.id === id);
-    if (record) map.current?.focus([record.longitude, record.latitude], zoom);
+    if (record && zoom !== null) map.current?.focus([record.longitude, record.latitude], zoom);
     setTab('map');
     setCandidate(null);
   }, [locatedRecords, stopSearch]);

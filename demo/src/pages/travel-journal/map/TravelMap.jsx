@@ -1,7 +1,7 @@
 import { bindImage } from '../remoteMedia.js';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Compass, MapTrifold, Minus, Plus, ArrowClockwise, X } from '@phosphor-icons/react';
-import { Map as LibreMap, Marker, ScaleControl } from 'maplibre-gl';
+import { Map as LibreMap, Marker, Popup, ScaleControl } from 'maplibre-gl';
 import { WorldOutline } from './WorldOutline.jsx';
 import { canRevealMap, createTravelMapStyle } from './style.js';
 import { WorldArt } from './WorldArt.jsx';
@@ -142,6 +142,34 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
           pin.button.setAttribute('aria-label', clustered ? `查看${chosen.place}${oneCity ? '的' : '附近的'} ${group.records.length} 段旅行` : `查看${chosen.place}：${chosen.title}`);
           pin.label.textContent = clustered ? `${chosen.place}${oneCity ? '' : '附近'} · ${group.records.length}` : chosen.place;
 
+          if (clustered && chosen.id === selected) {
+            if (!pin.popup) {
+              const menu = document.createElement('div');
+              menu.className = 'travel-stack-menu';
+              menu.setAttribute('role', 'group');
+              menu.setAttribute('aria-label', '堆叠的旅行地点');
+              menu.addEventListener('click', event => event.stopPropagation());
+              pin.options = new Map(group.records.map(record => {
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.onclick = () => props.current.onSelect(record.id, null);
+                menu.append(option);
+                return [record.id, option];
+              }));
+              pin.popup = new Popup({ className: 'travel-stack-popup', closeButton: false, closeOnClick: false, focusAfterOpen: false,
+                offset: { bottom: [0, -88], 'bottom-left': [4, -80], 'bottom-right': [-4, -80], top: [0, 4], 'top-left': [4, 4], 'top-right': [-4, 4], left: [44, -36], right: [-44, -36], center: [0, 0] } })
+                .setLngLat([longitude, latitude]).setDOMContent(menu).addTo(current);
+            }
+            for (const record of group.records) {
+              const option = pin.options.get(record.id);
+              option.textContent = group.records.some(other => other.id !== record.id && other.place === record.place) ? `${record.place} · ${record.title}` : record.place;
+              option.setAttribute('aria-pressed', String(record.id === selected));
+            }
+          } else if (pin.popup) {
+            pin.popup.remove();
+            pin.popup = pin.options = null;
+          }
+
           const imageSource = chosen.photos[0]?.displaySrc || '';
           if (pin.imageSource !== imageSource || pin.place !== chosen.place) {
             pin.release?.();
@@ -160,6 +188,7 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
           }
 
           if (pin.longitude !== longitude || pin.latitude !== latitude) {
+            pin.popup?.setLngLat([longitude, latitude]);
             pin.marker.setLngLat([longitude, latitude]);
             pin.longitude = longitude;
             pin.latitude = latitude;
@@ -168,7 +197,7 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
         for (const [key, pin] of pins.current) {
           if (!visibleKeys.has(key)) {
             pin.release?.();
-            pin.marker.remove();
+            pin.popup?.remove(); pin.marker.remove();
             pins.current.delete(key);
           }
         }
@@ -299,7 +328,7 @@ export const TravelMap = forwardRef(function TravelMap({ records, cities, provin
       resize.disconnect();
       syncPins.current = () => {};
       syncAreas.current = () => {};
-      pins.current.forEach(pin => { pin.release?.(); pin.marker.remove(); });
+      pins.current.forEach(pin => { pin.release?.(); pin.popup?.remove(); pin.marker.remove(); });
       pins.current.clear();
       current?.remove();
       map.current = null;
