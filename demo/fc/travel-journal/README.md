@@ -43,3 +43,9 @@ python3 bootstrap.py <40位Git提交号>
 运行时设置并再次输入独立的旅行管理密码。终端隐藏输入。脚本使用香港官方 Node.js 24 层和独立的 Basic 登录配置，新建 UUTravelJournalFC 角色、UUTravelJournalObjects 策略、travel-journal 函数和 travel-api 触发器。不会写入纪念册资源，不复用账号、密码和权限。RAM 创建中断时需先核对同名角色和策略，脚本不会覆盖已有权限。
 
 验证会检查匿名拒绝、站点预检、版本查询，以及在旅行桶中写入并读回一个测试像素和一份日记清单。测试对象保留在桶内，不向 revisions.log 提交版本，因此不会出现在手帐中。若函数地址变更，更新 TRAVEL_API 并重新发布 Pages。手机和电脑的实际保存仍需单独联调。
+
+### 可选：内地访问香港媒体的全球传输加速
+
+已开通的香港旅行桶 `uu-travel-journal-1` 默认使用全球加速，其他桶默认关闭；显式设置 `TRAVEL_OSS_ACCELERATION=true/false` 可覆盖。不要用 `TRAVEL_MEDIA_HOST` 替代这个开关。SDK 按桶的实际地域签名，媒体 GET / PUT（包括批量授权）使用 `uu-travel-journal-1.oss-accelerate.aliyuncs.com`。函数内部请求和日记清单使用原线路。无需修改桶 ACL、鉴权、CORS 或前端。
+
+全球加速线路可能产生额外费用。用同一部手机及网络，对比两条线路下未缓存图片的签名耗时、GET 首字节和下载耗时；用同一视频对比首个 Range 请求与实际首帧显示。上传对比避免重复文件触发去重。不要公开复制签名 URL。回滚时先将函数变量设为 `false`，等已发出的签名有效期（最长 10 分钟）结束，再关闭桶加速。

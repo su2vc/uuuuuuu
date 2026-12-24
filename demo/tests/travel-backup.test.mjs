@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { run, authorize, storageOptions } from '../fc/travel-journal/index.mjs';
+import { run, authorize, storageOptions, mediaSigningOptions } from '../fc/travel-journal/index.mjs';
 import { createJournalClient } from '../src/pages/travel-journal/cloud.js';
 import { createImageCache } from '../src/pages/travel-journal/imageCache.js';
 import { exampleRecords } from './travel-fixtures.mjs';
@@ -461,4 +461,20 @@ test('both travel signers bind QuickTime MIME and enforce the same video limit',
       await assert.rejects(run(oss, request({ ...item, ...patch })), { status: 400 });
     }
   }
+});
+
+
+test('only browser media grants use the global acceleration signer', async () => {
+  const calls = [];
+  const regional = { async head() { throw Object.assign(new Error(), { status: 404 }); },
+    async signatureUrlV4(method) { calls.push('regional:' + method); return 'regional'; } };
+  const accelerated = { async signatureUrlV4(method) { calls.push('accelerated:' + method); return 'accelerated'; } };
+  const file = { hash: 'a'.repeat(64), size: 12, type: 'image/webp' };
+  for (const request of [{ action: 'upload', kind: 'media', ...file }, { action: 'uploadBatch', files: [file] },
+    { action: 'download', kind: 'media', hash: file.hash }, { action: 'download', kind: 'snapshot', hash: file.hash },
+    { action: 'upload', kind: 'snapshot', ...file, type: 'application/json' }]) await run(regional, request, accelerated);
+  assert.deepEqual(calls, ['accelerated:PUT', 'accelerated:PUT', 'accelerated:GET', 'regional:GET', 'regional:PUT']);
+  const opts = mediaSigningOptions({ bucket: 'example', region: 'oss-cn-hongkong', cname: true });
+  assert.equal(opts.region, 'oss-cn-hongkong'); assert.equal(opts.cname, false);
+  assert.equal(opts.endpoint, 'https://oss-accelerate.aliyuncs.com');
 });

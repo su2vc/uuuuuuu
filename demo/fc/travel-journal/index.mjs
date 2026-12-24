@@ -102,7 +102,7 @@ function uploadKey({ hash, size, type, kind }) {
   return snapshot ? snapshots + hash + '.json' : media + hash;
 }
 
-async function authorizeUpload(oss, key, { size, type }) {
+async function authorizeUpload(oss, key, { size, type }, signer) {
   try {
     const result = await oss.head(key);
     if (Number(result.res.headers['content-length']) !== size) throw new RequestError(409, '同名文件大小异常，请核对备份');
@@ -110,14 +110,14 @@ async function authorizeUpload(oss, key, { size, type }) {
   } catch (error) {
     if (error.code !== 'NoSuchKey' && error.status !== 404) throw error;
   }
-  const signed = await oss.signatureUrlV4('PUT', 600, { headers: {
+  const signed = await signer.signatureUrlV4('PUT', 600, { headers: {
     'content-length': String(size), 'content-type': type, 'x-oss-forbid-overwrite': 'true',
   } }, key, ['content-length']);
   return { signed };
 }
 
 // Only sign keys derived here. The client never chooses a bucket or path.
-export async function run(oss, body) {
+export async function run(oss, body, mediaSigner = oss) {
   const { action, hash, kind } = body || {};
   if (action === 'current') return current(oss);
   if (action === 'commit') return commit(oss, hash, body.revision);
@@ -132,17 +132,17 @@ export async function run(oss, body) {
     const uploads = [];
     for (let offset = 0; offset < files.length; offset += 6) {
       uploads.push(...await Promise.all(files.slice(offset, offset + 6).map(async ({ item, key }) =>
-        ({ hash: item.hash, ...await authorizeUpload(oss, key, item) }))));
+        ({ hash: item.hash, ...await authorizeUpload(oss, key, item, mediaSigner) }))));
     }
     return { uploads };
   }
   if (action === 'download') {
     check(typeof hash === 'string' && hashPattern.test(hash) && ['media', 'snapshot'].includes(kind));
     const key = kind === 'snapshot' ? snapshots + hash + '.json' : media + hash;
-    return { signed: await oss.signatureUrlV4('GET', 300, {}, key) };
+    return { signed: await (kind === 'media' ? mediaSigner : oss).signatureUrlV4('GET', 300, {}, key) };
   }
   check(action === 'upload');
-  return authorizeUpload(oss, uploadKey(body), body);
+  return authorizeUpload(oss, uploadKey(body), body, kind === 'media' ? mediaSigner : oss);
 }
 
 // FC verifies the password before invocation. Only expose this function
@@ -166,6 +166,11 @@ export function storageOptions(env) {
     stsToken: env.ALIBABA_CLOUD_SECURITY_TOKEN };
 }
 
+export function mediaSigningOptions(options) {
+  // Bucket-prefixed global endpoint, still signed for the bucket's actual region.
+  return { ...options, endpoint: 'https://oss-accelerate.aliyuncs.com', cname: false };
+}
+
 async function handle(request, response) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.setHeader('Cache-Control', 'no-store');
@@ -184,8 +189,14 @@ async function handle(request, response) {
     try { body = JSON.parse(Buffer.concat(chunks).toString()); }
     catch { throw new RequestError(400, '请求格式错误'); }
     const { default: OSS } = await import('ali-oss');
-    const oss = new OSS(storageOptions(process.env));
-    response.end(JSON.stringify(await run(oss, body)));
+    const options = storageOptions(process.env);
+    const oss = new OSS(options);
+    const accelerated = process.env.TRAVEL_OSS_ACCELERATION === undefined
+      ? options.bucket === 'uu-travel-journal-1' && options.region === 'oss-cn-hongkong'
+      : process.env.TRAVEL_OSS_ACCELERATION === 'true';
+    const mediaSigner = accelerated && ['upload', 'uploadBatch', 'download'].includes(body?.action)
+      ? new OSS(mediaSigningOptions(options)) : oss;
+    response.end(JSON.stringify(await run(oss, body, mediaSigner)));
   } catch (error) {
     if (error instanceof RequestError) return response.writeHead(error.status).end(JSON.stringify({ error: error.message }));
     console.error('Travel storage', error.code, error.requestId);
