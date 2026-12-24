@@ -32,7 +32,7 @@ export function* attachments(records) {
   }
 }
 
-export async function pack(records, signal) {
+export async function pack(records, signal, hashFile = digest) {
   const rows = records.map(record => {
     const { photos, note, ...row } = cleanRecord(record);
     return row;
@@ -43,7 +43,7 @@ export async function pack(records, signal) {
     signal?.throwIfAborted();
     const file = item[field];
     const remote = file instanceof RemoteMedia;
-    const hash = remote ? file.hash : await digest(file);
+    const hash = remote ? file.hash : await hashFile(file);
     if (!remote) files.set(hash, file);
     item[field] = { hash, size: file.size, type: file.type };
   }

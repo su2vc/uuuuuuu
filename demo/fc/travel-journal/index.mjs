@@ -92,18 +92,16 @@ async function commit(oss, hash, revision) {
   return { revision: revision + 65, hash };
 }
 
-// Only sign keys derived here. The client never chooses a bucket or path.
-export async function run(oss, body) {
-  const { action, hash, size, type, kind } = body || {};
-  if (action === 'current') return current(oss);
-  if (action === 'commit') return commit(oss, hash, body.revision);
+function uploadKey({ hash, size, type, kind }) {
   check(typeof hash === 'string' && hashPattern.test(hash) && ['media', 'snapshot'].includes(kind));
   const snapshot = kind === 'snapshot';
-  const key = snapshot ? snapshots + hash + '.json' : media + hash;
-  if (action === 'download') return { signed: await oss.signatureUrlV4('GET', 300, {}, key) };
-  check(action === 'upload' && (snapshot ? type === 'application/json' : allowedTypes.has(type)));
+  check(snapshot ? type === 'application/json' : allowedTypes.has(type));
   const limit = snapshot ? 32 : type === 'video/mp4' ? 100 : 25;
   check(Number.isSafeInteger(size) && size > 0 && size <= limit * 1024 ** 2);
+  return snapshot ? snapshots + hash + '.json' : media + hash;
+}
+
+async function authorizeUpload(oss, key, { size, type }) {
   try {
     const result = await oss.head(key);
     if (Number(result.res.headers['content-length']) !== size) throw new RequestError(409, '同名文件大小异常，请核对备份');
@@ -115,6 +113,35 @@ export async function run(oss, body) {
     'content-length': String(size), 'content-type': type, 'x-oss-forbid-overwrite': 'true',
   } }, key, ['content-length']);
   return { signed };
+}
+
+// Only sign keys derived here. The client never chooses a bucket or path.
+export async function run(oss, body) {
+  const { action, hash, kind } = body || {};
+  if (action === 'current') return current(oss);
+  if (action === 'commit') return commit(oss, hash, body.revision);
+  if (action === 'uploadBatch') {
+    check(Array.isArray(body.files) && body.files.length > 0 && body.files.length <= 24);
+    const files = body.files.map(file => {
+      check(file && typeof file === 'object');
+      const item = { ...file, kind: 'media' };
+      return { item, key: uploadKey(item) };
+    });
+    check(new Set(files.map(file => file.key)).size === files.length);
+    const uploads = [];
+    for (let offset = 0; offset < files.length; offset += 6) {
+      uploads.push(...await Promise.all(files.slice(offset, offset + 6).map(async ({ item, key }) =>
+        ({ hash: item.hash, ...await authorizeUpload(oss, key, item) }))));
+    }
+    return { uploads };
+  }
+  if (action === 'download') {
+    check(typeof hash === 'string' && hashPattern.test(hash) && ['media', 'snapshot'].includes(kind));
+    const key = kind === 'snapshot' ? snapshots + hash + '.json' : media + hash;
+    return { signed: await oss.signatureUrlV4('GET', 300, {}, key) };
+  }
+  check(action === 'upload');
+  return authorizeUpload(oss, uploadKey(body), body);
 }
 
 // FC verifies the password before invocation. Only expose this function

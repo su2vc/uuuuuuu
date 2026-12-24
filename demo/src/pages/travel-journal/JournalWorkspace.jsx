@@ -354,7 +354,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
     </div>
     {backupBusy && <div className="travel-toast" role="status">{progress || '正在整理备份…'}</div>}
     {!backupBusy && toast && <div className="travel-toast" role="status"><Check size={19} />{toast}</div>}
-    {editing && draft && <RecordEditor cloud={!!cloud} conflict={conflict} progress={progress} draft={draft} initialDayId={editorTarget.dayId} initialEntryId={editorTarget.entryId} onChange={setDraft} onSave={save} onClose={() => { setEditing(false); setDraft(null); }} onPickPosition={dayId => { setEditorTarget({ dayId, entryId: '' }); setEditing(false); setPicking(true); }} busy={saving} error={saveError} />}
+    {editing && draft && <RecordEditor cloud={cloud} conflict={conflict} progress={progress} draft={draft} initialDayId={editorTarget.dayId} initialEntryId={editorTarget.entryId} onChange={setDraft} onSave={save} onClose={() => { setEditing(false); setDraft(null); }} onPickPosition={dayId => { setEditorTarget({ dayId, entryId: '' }); setEditing(false); setPicking(true); }} busy={saving} error={saveError} />}
     {tab === 'list' && <TravelList records={visible} onClose={() => setTab('map')} onSelect={select} onAdd={() => beginRecord()} />}
     {viewer && <PhotoViewer photos={viewer.photos} initialIndex={viewer.index} label={viewer.label} onClose={() => setViewer(null)} />}
   </div>;

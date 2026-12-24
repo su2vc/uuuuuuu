@@ -16,6 +16,7 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
   const [activeId, setActiveId] = useState(initialDayId || draft.days[0]?.id);
   const [focusEntryId, setFocusEntryId] = useState(initialEntryId);
   const [processing, setProcessing] = useState(false), [localError, setLocalError] = useState('');
+  const [uploading, setUploading] = useState(0);
   const [confirmDay, setConfirmDay] = useState(false), [removed, setRemoved] = useState(null);
   const rows = useMemo(() => [draft], [draft]);
   const hydrated = usePhotoURLs(rows)[0];
@@ -93,6 +94,14 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
         if (!mounted.current) return;
       }
       updateEntry(target.dayId, target.entryId, { photos: [...entry.photos, ...photos] });
+      if (cloud) {
+        setUploading(count => count + 1);
+        void cloud.stageMedia(photos).catch(() => {
+          // The draft keeps the local files. Saving retries only unfinished uploads.
+        }).finally(() => {
+          if (mounted.current) setUploading(count => count - 1);
+        });
+      }
     } catch (reason) { if (mounted.current) setLocalError(reason.message || '照片或视频没能添加，再试试吧。'); }
     finally { if (mounted.current) setProcessing(false); }
   };
@@ -131,7 +140,7 @@ export function RecordEditor({ draft, initialDayId, initialEntryId, onChange, on
         {localError && <p className="travel-form-error" role="alert">{localError}</p>}
       </div>
       {error && <div className="travel-form-error travel-cloud-conflict" role="alert">{error}</div>}
-      <footer className="travel-editor-footer"><span role="status">{progress || (cloud ? '' : '临时预览，退出后清空')}</span>
+      <footer className="travel-editor-footer"><span role="status">{progress || (uploading ? '正在上传附件…' : cloud ? '' : '临时预览，退出后清空')}</span>
         {conflict ? <button type="button" className="travel-primary" disabled={locked} onClick={() => onSave(day?.id || '', true)}>另存一份</button>
           : <button type="submit" className="travel-primary" disabled={locked}><Check size={20} weight="bold" />{processing ? '正在添加…' : busy ? '正在保存…' : cloud ? '保存' : '保存到预览'}</button>}</footer>
     </form>

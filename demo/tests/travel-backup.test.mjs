@@ -339,6 +339,26 @@ test('private images retry expired links and reuse bytes across map and diary', 
   await assert.rejects(photo.image(), { name: 'AbortError' });
 });
 
+test('staging requests a single batch and saving reuses staged bytes', async () => {
+  const service = simulatedService();
+  const client = service.connect();
+  const draft = cleanRecord({
+    ...trip(), days: [{ id: 'day', date: '2026-01-02', entries: [{
+      id: 'entry', time: '', note: '', photos: ['a', 'b', 'c'].map(id => ({
+        id, blob: new Blob([id], { type: 'image/webp' }),
+      })),
+    }] }],
+  });
+  await client.list();
+  service.actions.length = 0;
+  await Promise.all([client.stageMedia(draft.photos), client.stageMedia(draft.photos)]);
+  assert.deepEqual(service.actions, ['uploadBatch']);
+  assert.equal(service.writes.length, 3);
+  await client.write([draft]);
+  assert.deepEqual(service.actions, ['uploadBatch', 'upload', 'commit']);
+  assert.equal(service.writes.length, 4);
+});
+
 test('image queue bounds parallel transfers and evicts older bytes', async () => {
   const controller = new AbortController();
   let active = 0, maxActive = 0, calls = 0;
@@ -368,7 +388,8 @@ test('上传或读取短暂断网后重新核对摘要，丢失成功响应时�
   const rows = await client.write([trip()]);
   assert.equal(rows.length, 1);
   assert.equal(service.writes.length, 3);
-  assert.equal(service.actions.filter(a => a === 'upload').length, 4);
+  assert.equal(service.actions.filter(a => a === 'uploadBatch').length, 1);
+  assert.equal(service.actions.filter(a => a === 'upload').length, 2);
   service.failRead = true;
   assert.equal((await service.connect().list())[0].title, trip().title);
   assert.equal(service.actions.filter(a => a === 'download').length, 2);

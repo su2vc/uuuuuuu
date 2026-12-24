@@ -36,8 +36,10 @@ export function createJournalClient(endpoint, password, send = fetch) {
   function upload(kind, hash, file, signal) {
     return retryTransfer(() => putIfMissing(kind, hash, file, signal), signal);
   }
-  async function putIfMissing(kind, hash, file, signal) {
-    const { exists, signed } = await call({ action: 'upload', kind, hash, type: file.type, size: file.size }, signal);
+  const uploadInfo = (hash, file) => ({ hash, type: file.type, size: file.size });
+  async function putIfMissing(kind, hash, file, signal, grant) {
+    const request = { action: 'upload', kind, ...uploadInfo(hash, file) };
+    const { exists, signed } = grant ?? await call(request, signal);
     if (exists === true) return;
     const response = await send(signedUrl(signed), {
       ...privateRequest, signal: deadline(signal, file.type.startsWith('image/') ? 45000 : 180000),
@@ -45,7 +47,7 @@ export function createJournalClient(endpoint, password, send = fetch) {
       headers: { 'Content-Type': file.type, 'x-oss-forbid-overwrite': 'true' },
     });
     if (response.status === 409) {
-      const found = await call({ action: 'upload', kind, hash, type: file.type, size: file.size }, signal);
+      const found = await call(request, signal);
       if (found.exists === true) return;
     }
     if (!response.ok) throw Object.assign(new Error(response.status === 403
@@ -89,6 +91,73 @@ export function createJournalClient(endpoint, password, send = fetch) {
 
   // Reuse unexpired signatures across edits. Only keep files in the latest snapshot.
   let media = new Map();
+  const uploaded = new Set();
+  const digests = new WeakMap();
+  let uploadTail = Promise.resolve();
+  let batchAvailable = true;
+  function hashFile(file) {
+    if (!digests.has(file)) digests.set(file, digest(file).catch(error => {
+      digests.delete(file);
+      throw error;
+    }));
+    return digests.get(file);
+  }
+
+  async function uploadMedia(files, report) {
+    const pending = [...files].filter(([hash]) => !media.has(hash) && !uploaded.has(hash));
+    let completed = 0;
+    if (pending.length) report(`正在上传 0/${pending.length}`);
+    // Limit the number of grants issued at once so queued PUTs start before expiry.
+    for (let offset = 0; offset < pending.length; offset += 24) {
+      const batch = pending.slice(offset, offset + 24);
+      let grants;
+      if (batchAvailable) {
+        try {
+          const { uploads } = await retryTransfer(() => call({
+            action: 'uploadBatch', files: batch.map(([hash, file]) => uploadInfo(hash, file)),
+          }, signal), signal);
+          grants = new Map(uploads.map(grant => [grant.hash, grant]));
+          if (batch.some(([hash]) => !grants.has(hash))) throw new Error('上传授权不完整，请重试。');
+        } catch (error) {
+          // Old deployments reject the batch action. Keep them working during rollout.
+          if (error.status !== 400) throw error;
+          batchAvailable = false;
+        }
+      }
+      await transferFiles(batch, 2, async ([hash, file]) => {
+        let grant = grants?.get(hash);
+        const refreshAt = Date.now() + 300000;
+        await retryTransfer(async () => {
+          const currentGrant = Date.now() < refreshAt ? grant : undefined;
+          grant = undefined;
+          try {
+            await putIfMissing('media', hash, file, signal, currentGrant);
+          } catch (error) {
+            if (!currentGrant || error.status !== 403) throw error;
+            await putIfMissing('media', hash, file, signal);
+          }
+        }, signal);
+        uploaded.add(hash);
+        report(`已上传 ${++completed}/${pending.length} · ${formatBytes(file.size)}`);
+      }, signal);
+    }
+  }
+
+  function queueMedia(files, report = () => {}) {
+    const task = uploadTail.then(() => uploadMedia(files, report));
+    uploadTail = task.catch(() => {});
+    return task;
+  }
+
+  async function stageMedia(photos, report) {
+    const files = new Map();
+    for (const photo of photos) {
+      for (const file of [photo.blob, photo.poster]) {
+        if (file instanceof Blob) files.set(await hashFile(file), file);
+      }
+    }
+    return queueMedia(files, report);
+  }
   async function decode(manifest) {
     const data = JSON.parse(await manifest.text());
     if (data.schemaVersion !== 3 || !Array.isArray(data.records) || !data.records.length) throw new Error('手帐内容无法读取，请重试。');
@@ -152,16 +221,12 @@ export function createJournalClient(endpoint, password, send = fetch) {
       const rows = [...changes, ...records.filter(record => !ids.has(record.id))];
       if (!changes.length || changes.length !== ids.size || rows.some(row => row.isExample)) throw new Error('请选择要保存的旅程。');
       report('正在整理手帐…');
-      const { manifest, files } = await pack(rows, signal);
+      const { manifest, files } = await pack(rows, signal, hashFile);
       const next = await decode(manifest);
-      // A newly selected local File can match media already in the confirmed version.
-      for (const hash of media.keys()) files.delete(hash);
-      let completed = 0;
-      if (files.size) report(`正在上传 0/${files.size}`);
-      await transferFiles([...files], 2, async ([hash, file]) => {
-        await upload('media', hash, file, signal);
-        report(`已上传 ${++completed}/${files.size} · ${formatBytes(file.size)}`);
-      }, signal);
+      if (files.size) {
+        report('正在确认附件…');
+        await queueMedia(files, report);
+      }
       report('正在保存日记…');
       const hash = await digest(manifest);
       await upload('snapshot', hash, manifest, signal);
@@ -171,7 +236,7 @@ export function createJournalClient(endpoint, password, send = fetch) {
   }
 
   return {
-    list, write,
+    list, write, stageMedia,
     usage() {
       let bytes = 0;
       for (const file of media.values()) bytes += file.size;
