@@ -290,7 +290,8 @@ export default function JournalWorkspace({ cloud, initialRows }) {
       else if (rows.length) setResults(rows);
       else setSearchError(nearby ? '附近没找到这个城市，可以清除范围再搜。' : '没找到这个地方，试试其他名字吧。');
     } catch (error) {
-      if (mounted.current && searchRequest.current === controller) setSearchError(error.message || '搜索没成功，也可以用「浏览地图」选地点。');
+      if (mounted.current && searchRequest.current === controller) setSearchError(controller.signal.aborted
+        ? '搜索超时，可以重试或直接在地图上选。' : error.message || '搜索没成功，可以直接在地图上选。');
     } finally {
       clearTimeout(timer);
       if (searchRequest.current === controller && mounted.current) { searchRequest.current = null; setSearching(false); }

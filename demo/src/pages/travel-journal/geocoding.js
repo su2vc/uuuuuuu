@@ -1,3 +1,4 @@
+import cities from './chinaCityIndex.json' with { type: 'json' };
 import { CITY_MAP_ZOOM, REGION_MAP_ZOOM } from './map/config.js';
 import { placeName } from './regions.js';
 
@@ -59,7 +60,12 @@ function requestJSON(path, parameters, { signal, fetcher = fetch } = {}) {
     await waitForRequest(Math.max(0, 1100 - (Date.now() - lastRequestAt)), signal);
     signal?.throwIfAborted();
     lastRequestAt = Date.now();
-    const response = await fetcher(`https://nominatim.openstreetmap.org/${key}`, { signal });
+    let response;
+    try { response = await fetcher(`https://nominatim.openstreetmap.org/${key}`, { signal }); }
+    catch {
+      signal?.throwIfAborted();
+      throw new Error('地点搜索服务暂时连不上，请稍后重试，或直接在地图上选。');
+    }
     if (!response.ok) throw new Error('暂时搜不到地点，稍后再试试。');
     const data = await response.json();
     if (data.error) throw new Error('没找到这个地方，试试其他名字吧。');
@@ -74,6 +80,12 @@ export async function searchPlaces(query, options = {}) {
   const text = query.trim();
   if (text.length < 2) throw new Error('输入至少两个字试试吧。');
   const bounds = options.bounds;
+  options.signal?.throwIfAborted();
+  // Exact city names from the bundled DataV boundaries, without fetching geometry.
+  const local = cities.filter(([name, x, y]) => (name === text || name.slice(0, -1) === text) && (!bounds ||
+    (x >= bounds[0][0] && x <= bounds[1][0] && y >= bounds[0][1] && y <= bounds[1][1])));
+  if (local.length) return local.map(([place, longitude, latitude]) => ({ id: `cn:${place}`, place,
+    label: `${place}，中国`, country: '中国', longitude, latitude, type: 'city', zoom: CITY_MAP_ZOOM }));
   const data = await requestJSON('search', { q: text, layer: 'address', limit: '10',
     ...(bounds ? { viewbox: bounds.flat().join(','), bounded: '1' } : {}),
   }, options);

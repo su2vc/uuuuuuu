@@ -7,7 +7,7 @@ import { prepareImport, encodeBackup, decodeBackup } from '../src/pages/travel-j
 import { cleanRecord, groupMapRecords, mapStage, normalizeLongitude } from '../src/pages/travel-journal/records.js';
 import { createTravelMapStyle } from '../src/pages/travel-journal/map/style.js';
 import { CITY_MAP_ZOOM, MAX_MAP_ZOOM, REGION_MAP_ZOOM, clampMapZoom } from '../src/pages/travel-journal/map/config.js';
-import { normalizeSearchResults } from '../src/pages/travel-journal/geocoding.js';
+import { searchPlaces, normalizeSearchResults } from '../src/pages/travel-journal/geocoding.js';
 import { cleanRegion, cityFeatureCollection, sameCity } from '../src/pages/travel-journal/regions.js';
 import { areaFromFeature } from '../src/pages/travel-journal/boundaries.js';
 import { entryDecision } from '../src/entry/entryRules.js';
@@ -137,4 +137,15 @@ test('nearby photos group at world scale and separate at city scale', () => {
   assert.equal(groupMapRecords(records, project, 3).length, 2);
   assert.equal(groupMapRecords(records, project, MAX_MAP_ZOOM).length, 3);
   assert.deepEqual(records.map(record => record.longitude), [10, 11, 150]);
+});
+
+
+test('exact Chinese city names use local data without an external lookup', async () => {
+  const fetcher = () => assert.fail('unexpected external lookup');
+  for (const q of ['北京', '北京市', '广州']) {
+    const [city] = await searchPlaces(q, { fetcher });
+    assert.equal(city.country, '中国'); assert.equal(city.type, 'city'); assert.ok(city.place.startsWith(q));
+  }
+  const outside = await searchPlaces('北京', { bounds: [[99,10],[102,15]], fetcher: async () => ({ok:true,json:async()=>[]}) });
+  assert.deepEqual(outside, []);
 });
