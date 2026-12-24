@@ -267,8 +267,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
     setQuery(result.place);
     searchInput.current?.blur();
     map.current?.focus([result.longitude, result.latitude], result.zoom);
-    if (picking) pick(result);
-    else beginRecord(result);
+    setCandidate(result);
   };
 
   const search = async event => {
@@ -330,7 +329,7 @@ export default function JournalWorkspace({ cloud, initialRows }) {
       <section className="travel-map-section" aria-label="我的旅行地图">
         <MapPanel ref={map} records={visible} cities={areas} provinces={parentArea ? provinces : null} countries={countries} selectedArea={selectedArea} selectedId={selected?.id} adding={picking} onSelect={select} onPick={point => chooseCity(point, true)} onCountryPick={country => browseAreas(country.region.countryCode, null, true)} onViewportChange={viewportChanged} onWorld={showWorld} onCancelPick={() => { stopSearch(); setNearby(null); cityRequest.current?.abort(); setLocating(false); setPicking(false); setCandidate(null); if (draft?.place) setEditing(true); else setDraft(null); }} />
         <div className="travel-toolbar">
-          <div className="travel-search-group"><form className="travel-search" onSubmit={search}><button type="submit" disabled={searching} aria-label="搜索城市或地区"><MagnifyingGlass size={25} /></button><input ref={searchInput} value={query} onChange={event => { stopSearch(); setQuery(event.target.value); }} placeholder={nearby ? `在${nearby.place}附近搜城市` : '搜城市名，如芭提雅'} aria-label="搜索旅行地名" enterKeyHint="search" autoComplete="off" /><button className="travel-search-go" type="submit" aria-label="提交城市搜索" disabled={searching}>{searching ? <Compass size={18} /> : <ArrowRight size={18} />}</button></form>
+          <div className="travel-search-group"><form className="travel-search" onSubmit={search}><button type="submit" disabled={searching} aria-label="搜索城市或地区"><MagnifyingGlass size={25} /></button><input ref={searchInput} value={query} onChange={event => { stopSearch(); setQuery(event.target.value); }} placeholder="请输入城市名" aria-label="搜索旅行地名" enterKeyHint="search" autoComplete="off" /><button className="travel-search-go" type="submit" aria-label="提交城市搜索" disabled={searching}>{searching ? <Compass size={18} /> : <ArrowRight size={18} />}</button></form>
             {nearby && <button className="travel-nearby-scope" onClick={() => { stopSearch(); setNearby(null); searchInput.current?.focus(); }} aria-label="清除附近搜索范围">{nearby.place}附近 ×</button>}
             {!!results.length && <div className="travel-search-results" aria-label="地点搜索结果">{results.map(result => <button key={result.id} onClick={() => chooseSearch(result)}><MapPin size={18} /><span><strong>{result.place}</strong><small>{results.some(other => other.id !== result.id && other.place === result.place) ? result.label : result.country}</small></span><ArrowRight size={16} /></button>)}</div>}
             {searchError && <div className="travel-search-message" role="status">{searchError}</div>}
