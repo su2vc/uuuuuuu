@@ -1,5 +1,5 @@
 import { ThemeMusic } from '../../shared/audio/KeepsakeSound.jsx';
-import { lazy } from 'react';
+import { lazy, useCallback, useState } from 'react';
 import { asset } from '../../shared/assets.js';
 import { managementCache } from '../../shared/managementSession.js';
 import { useManagementLogin } from '../../shared/hooks/useManagementLogin.js';
@@ -14,24 +14,34 @@ const endpoint = import.meta.env.VITE_TRAVEL_API ||
   (import.meta.env.PROD ? 'https://travel-journal-cpzgkstamb.cn-hongkong.fcapp.run' : '');
 const paper = { '--travel-paper-texture': 'url("' + asset('assets/travel/paper-grain.webp') + '")' };
 
-const journalCache = managementCache(endpoint, journalUser);
-async function openJournal(password, signal) {
+const journalCache = managementCache(endpoint, journalUser, 7 * 24 * 60 * 60 * 1000);
+async function openJournal(password, signal, report) {
   const client = createJournalClient(endpoint, password);
-  signal.addEventListener('abort', client.close, { once: true });
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
+  let stop;
+  const interrupted = new Promise((_, reject) => {
+    stop = () => {
+      client.close();
+      reject(signal.aborted ? signal.reason : new Error('打开超时，未修改手帐。请检查网络后重试。'));
+    };
+    deadline.addEventListener('abort', stop, { once: true });
+    if (deadline.aborted) stop();
+  });
   try {
-    const [rows] = await Promise.all([client.list(), import('./JournalWorkspace.jsx')]);
+    const rows = await Promise.race([client.list(report), interrupted]);
+    signal.addEventListener('abort', client.close, { once: true });
     return { client, rows };
-  } catch (error) {
-    signal.removeEventListener('abort', client.close);
-    client.close();
-    throw error;
-  }
+  } catch (error) { client.close(); throw error; }
+  finally { deadline.removeEventListener('abort', stop); }
 }
 
 export default function TravelJournalPage() {
-  const { session, restoring, pending, error, submit } = useManagementLogin(journalCache, openJournal);
-  if (restoring) return <div style={paper} className="travel-page travel-lock" role="status">打开手帐中…</div>;
-  if (endpoint && !session) return <div style={paper}><JournalGate submit={submit} busy={pending} error={error} /></div>;
+  const [stage, setStage] = useState('正在恢复登录…');
+  const open = useCallback((password, signal) => openJournal(password, signal, message => {
+    if (!signal.aborted) setStage(message);
+  }), []);
+  const { session, restoring, pending, error, submit, cancel } = useManagementLogin(journalCache, open);
+  if (endpoint && !session) return <div style={paper}><JournalGate submit={submit} busy={restoring || pending} stage={stage} cancel={cancel} error={error} /></div>;
   return <>
     <ThemeMusic/>
     <JournalWorkspace cloud={session?.client} initialRows={session?.rows} />

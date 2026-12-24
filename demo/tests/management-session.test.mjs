@@ -85,3 +85,16 @@ test('blocked storage and local previews do not require a cache', async () => {
   assert.equal(await journal.read(), null);
   await journal.forget();
 });
+
+
+test('journal can remember seven days without extending editor access', async t => {
+  const week = 7 * 24 * 60 * minute;
+  const personal = managementCache(endpoint, 'travel-owner', week);
+  await personal.remember(password);
+  await editor.remember(password);
+  t.mock.timers.tick(week - 1);
+  assert.equal(await editor.read(), null);
+  assert.equal((await personal.read()).password, password);
+  t.mock.timers.tick(1);
+  assert.equal(await personal.read(), null);
+});

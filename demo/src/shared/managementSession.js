@@ -1,7 +1,7 @@
 // FC requires Basic authentication on every call. Keep a short-lived, encrypted
 // copy only for re-entry. This is a convenience for a trusted browser, not a
 // server session: scripts running on the same origin can also use the key.
-const lifetime = 30 * 60 * 1000;
+const defaultLifetime = 30 * 60 * 1000;
 const encoder = new TextEncoder();
 const timers = new Map();
 
@@ -32,7 +32,7 @@ function transact(action) {
   });
 }
 
-function valid(expires) {
+function valid(expires, lifetime) {
   const remaining = expires - Date.now();
   return Number.isSafeInteger(expires) && remaining > 0 && remaining <= lifetime;
 }
@@ -63,7 +63,7 @@ function params(scope, { expires, iv, id }) {
   return { name: 'AES-GCM', iv, additionalData: encoder.encode(JSON.stringify([scope, expires, id])) };
 }
 
-export function managementCache(endpoint, user) {
+export function managementCache(endpoint, user, lifetime = defaultLifetime) {
   if (!endpoint) return null;
   const scope = JSON.stringify([endpoint, user]);
   return {
@@ -84,9 +84,9 @@ export function managementCache(endpoint, user) {
       try {
         entry = await transact(store => store.get(scope));
         if (!entry) return null;
-        if (valid(entry.expires)) {
+        if (valid(entry.expires, lifetime)) {
           const bytes = await crypto.subtle.decrypt(params(scope, entry), entry.key, entry.data);
-          if (valid(entry.expires)) {
+          if (valid(entry.expires, lifetime)) {
             schedule(scope, entry);
             return { id: entry.id, password: new TextDecoder().decode(bytes) };
           }

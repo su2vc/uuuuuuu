@@ -94,7 +94,7 @@
   .travel-diary-timeline::before { left: 44px; }
   .travel-diary-time > i { left: 40px; }
   .travel-diary-photos :is(img, .travel-image-frame video) { aspect-ratio: 1.1; }
-  .travel-diary-note { font-size: 19px; }
+  .travel-diary-note { font-size: 15px; }
   .travel-diary-editor { width: calc(100vw - 20px); }
   .travel-diary-editor .travel-diary-navigation { top: -19px; }
   .travel-moment-editor { padding: 11px 12px 14px; }

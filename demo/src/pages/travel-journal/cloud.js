@@ -203,13 +203,15 @@ export function createJournalClient(endpoint, password, send = fetch) {
     return records;
   }
 
-  async function list() {
+  async function list(report = () => {}) {
+    report('正在连接手帐服务并验证登录…');
     const opening = deadline(signal, 30000);
     const head = await retryTransfer(() => call({ action: 'current' }, opening), opening);
     if (!Number.isSafeInteger(head.revision) || head.revision < 0 ||
         (head.revision === 0 ? head.hash !== null : !/^[a-f0-9]{64}$/.test(head.hash))) throw new Error('手帐暂时无法读取，请重试。');
     let snapshot = { rows: [], media: new Map() };
     if (head.hash) {
+      report('正在读取日记清单（不含照片和视频）…');
       const manifest = await download('snapshot', head.hash, opening, 20000);
       if (manifest.size > MANIFEST_LIMIT || await digest(manifest) !== head.hash) throw new Error('日记没能完整读取，请重新打开手帐。');
       snapshot = await decode(manifest);

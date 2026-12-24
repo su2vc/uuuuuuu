@@ -297,7 +297,7 @@
   .travel-journal-panel:not(.is-expanded) .travel-empty-journal h1 { font-size: 18px; margin: 0 0 2px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   .travel-journal-panel:not(.is-expanded) .travel-cover-copy { min-width: 0; }
   .travel-journal-panel:not(.is-expanded) .travel-empty-journal p { font-size: 12px; line-height: 1.45; letter-spacing: 0; }
-  .travel-journal-panel:not(.is-expanded) .travel-cover-action { margin-top: 4px; min-height: 40px; padding: 6px 0; border: none; background: transparent; font-size: 13px; }
+  .travel-journal-panel:not(.is-expanded) .travel-cover-action { margin-top: 4px; min-height: 44px; padding: 7px 16px; gap: 7px; border: none; background: transparent; font-size: 13px; }
   .travel-journal-panel:not(.is-expanded) .travel-cover-kicker + .travel-cover-action { border: 1px solid #a3ac80; background: #e7ebd5; padding: 8px 13px; min-height: 44px; margin: 0; }
   .travel-workspace { overflow: clip; }
   .travel-journal-panel { --sheet-peek: 169px; padding: 0; height: calc(100% - 70px); transform: translateY(max(0px, calc(100% - var(--sheet-peek)))); transition: transform .24s cubic-bezier(.2,.8,.2,1); }

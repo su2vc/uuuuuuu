@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Both manual and cached credentials must open a fresh, authenticated cloud
-// workspace. Only a successful manual login starts a new 30-minute window.
+// workspace. Only a successful manual login starts a new remember window.
 export function useManagementLogin(cache, open) {
   const [session, setSession] = useState(null);
   const [restoring, setRestoring] = useState(Boolean(cache));
@@ -42,6 +42,13 @@ export function useManagementLogin(cache, open) {
     }
     return () => task.current?.abort();
   }, [cache, login]);
+
+  function cancel() {
+    task.current?.abort();
+    setRestoring(false);
+    setPending(false);
+    setError(null);
+  }
 
   function submit(event) {
     event.preventDefault();
